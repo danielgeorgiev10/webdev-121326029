@@ -4,18 +4,20 @@ Read this file at the start of every session. Keep it short and correct; update 
 
 ## Project
 <!-- One or two sentences: what the app does and for whom. Link SPEC.md. -->
-See `SPEC.md` for goals, non-goals and acceptance criteria.
+StudyGroups is a responsive web application that helps university students create and join study groups for specific courses, invite other students, and schedule in-person study meetings. It also provides an AI Study Assistant that answers questions about available groups and upcoming meetings using information returned by the application's MCP tools. See SPEC.md for goals, non-goals and acceptance criteria.
 
 ## Commands
 <!-- How to install, run, test. Keep these exact and working. -->
-- Install: 
-- Run: 
-- Test: 
-- Coverage: 
-- MCP server: 
+- Install: npm install
+- Run: npm start
+- Test: npm test
+- Coverage: npm run coverage
+- MCP server: npm run --silent mcp
 
 ## Conventions
 <!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
+- Keep frontend code in the frontend directory, HTTP routes in routes/, business logic in services/, and database access in data/.
+- Business rules belong in services/. Only the data layer may contain SQL; both HTTP routes and MCP tools must call the same service functions.
 
 ## Layers
 <!-- Fill in the file or folder for each layer. -->

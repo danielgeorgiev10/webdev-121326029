@@ -1,43 +1,86 @@
-# <Project name>
+# Study groups
 
 <!-- Exercise 2. Write the non-goals first. Every acceptance criterion must be checkable in under a minute.
      Keep these headings exactly as they are: the self-checks look for them by name.
      The full target is on the course site under Resources → The course project. -->
 
 ## Project option
-<!-- One line: lab booking, study groups, club events, or the own project the lecturer approved. -->
+Study groups.
 
 ## Goals
+- A student can create a study group for a specific course, set a group name, description and maximum number of members.
+- A student can invite other students to join a group. Invited students can view invitations on a dedicated "My Invitations" page and accept or decline them.
+- A student can browse, search and filter open study groups by course and group name, and join groups that have available places.
+- A group owner can edit group details, manage the group membership and schedule study meetings by specifying the date, time and physical location.
+- A student can view all upcoming meetings from every group they are a member of.
+- The system prevents students from joining a group or accepting an invitation when the group has reached its maximum member capacity.
 
 ## Non-goals
+- No online meetings: study meetings will take place at physical locations only. No video conferencing or virtual classrooms.
+- No chat system: users cannot send private messages or communicate through an in-app chat.
+- No file sharing: users cannot upload, download, or share study materials through the platform.
+- No notifications: The application will not implement email, push, or in-app notifications. No visual indicators, badges, counters, or pop-up messages will be displayed for pending invitations. Users must visit the "My Invitations" page to check their invitations.
+- No grading system: the platform will not include tests, grades, or academic performance tracking.
+- No mobile app: the platform will be a responsive web application accessible through mobile browsers. No native mobile app or PWA installation features.
+- No meeting RSVP: users cannot register, reserve seats, or confirm attendance for individual study meetings.
+- No payments: all study groups and meetings will be free.
+- No meeting capacity management: The system will not define or enforce participant limits for individual study meetings. It will not track attendance or require members to register for meetings.
+- No map integration: Meeting locations will be entered and displayed as plain text. The application will not use map services, geolocation, or address verification.
 
 ## Constraints
+- Node.js with Express for the backend, PostgreSQL for the database, and HTML, CSS and JavaScript for the frontend.
+- Passwords must always be stored as secure hashes, never as readable text.
+- Each study group must belong to one course and have one owner.
+- Each group must have a maximum member capacity defined by its owner.
+- A group cannot have more active members than its maximum capacity.
+- Group membership must be managed through a separate membership relationship between users and groups.
+- Each study meeting must belong to one study group and include a date, time and physical location.
+- The application must use responsive web design and support desktop and mobile browsers.
 
 ## The model feature
 <!-- Which model, which modality, and what it does for a user.
      Name three things or the check fails: the input it receives, the output it produces,
      and what happens when the model is slow, rate-limited or wrong. -->
-- Model:
-- Input:
-- Output:
-- When it fails:
+- Model: Gemini 3 Flash Preview, called only from a server-side service. The model must not access the database directly.
+- Input: The signed-in student's natural-language question about available study groups or upcoming meetings. Only information the student is authorized to access may be provided.
+- Output:  A concise answer containing relevant open study groups or upcoming meetings, based on information returned by the application's MCP tools.
+- When it fails: If the API key is missing, the request times out, the rate limit is reached, or the model returns an error, the application displays a clear error message and the student can use the regular group and meeting pages. No project data is changed by the model feature.
 
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
-- Local:
-- Provider:
-- Linking:
+- Local: Students can register and sign in using an e-mail address and password. Passwords are stored as bcrypt hashes, never as plain text.
+- Provider: Sign in with Google using the OAuth 2.0 authorization-code flow handled by the server.
+- Linking: A Google account is linked to an existing local account only after the student has signed in and explicitly confirms the linking process. Google accounts are identified by Google's unique account ID, not by e-mail address alone.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
      Each tool calls the same service functions the HTTP API calls, so the same rules apply.
      A description shorter than 20 characters is not a description. -->
 | Tool | What it does | Who may call it |
-| --- | --- | --- |
-|  |  |  |
+| search_open_groups | Searches open study groups by course or group name and returns matching groups with available member capacity. Use this tool when a student asks to find or discover available study groups. Search parameters are optional individually, but at least one must be provided. | Any signed-in student |
+| list_my_groups | Returns the study groups in which the currently signed-in student is an active member. Use this tool when a student asks about their groups or group memberships. | Any signed-in student |
+| list_upcoming_meetings | Returns upcoming meetings from groups the currently signed-in student belongs to, including date, time and physical location. Use this tool directly when a student asks about their next or upcoming meetings. | Any signed-in student |
 
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
+
+- Technologies: HTML, CSS and JavaScript for the frontend; Node.js and Express for the backend; PostgreSQL for persistent data storage.
+- The application must use responsive web design and work in desktop and mobile browsers.
+- Navigation: The application uses a persistent top navigation bar (navbar) to access the main screens.
+- Study Assistant: The Study Assistant is a separate page accessible through the main navigation bar, not a floating chat widget.
+- Mobile layout: On small screens, the groups list must display groups as cards instead of a table with horizontal scrolling.
+- Screens:
+     - Login
+     - Registration
+     - Groups list with search and filtering
+    -  Create group
+     - Edit group
+     - Group details with members and upcoming meetings
+     - My Groups
+     - My Invitations, with Accept and Decline actions
+     - Upcoming Meetings
+     - Create and edit meeting
+     - Study Assistant, where students can ask questions about open groups and upcoming meetings
 
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
@@ -47,9 +90,34 @@
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
      Say who acts, what they see, and what must be true in the database. -->
-- [AC-1] <example> A member who signs up for an event with no free places sees "This event is full", and no new row appears in `registrations`.
 
-### Slice 1: sign-in and <list screen>
+- [AC-1] A signed-in student who opens the "Create Group" page, enters a group name, description, course and maximum member capacity, and submits the form sees the new group on the group details page.
+
+- [AC-2] A student who opens the groups list and searches by a course or group name sees only open groups matching the entered search criteria.
+
+- [AC-3] A student who opens an open group with available places and clicks "Join" sees the group in their list of joined groups.
+
+- [AC-4] A student who opens a group that has reached its maximum member capacity cannot join it and sees a message explaining that the group is full.
+
+- [AC-5] A group owner who opens the group details page, enters another student's details in the invitation form and sends an invitation sees that the invitation has been sent.
+
+- [AC-6] An invited student who opens the "My Invitations" page sees the pending invitation with the group name and can accept it.
+
+- [AC-7] An invited student who clicks "Decline" on an invitation on the "My Invitations" page no longer sees that invitation in the pending invitations list.
+
+- [AC-8] An invited student who accepts an invitation to a group that has reached its maximum member capacity sees an error message and is not added to the group.
+
+- [AC-9] A group owner who opens the group details page, enters a meeting date, time and physical location, and submits the form sees the new meeting in the group's meeting list.
+
+- [AC-10] A group member who opens the upcoming meetings page sees the upcoming meetings from all groups they belong to, with each meeting's group name, date, time and physical location.
+
+### Slice 1: sign-in and the upcoming meetings list
+
+- [AC-11] A visitor who opens the upcoming meetings page without signing in is redirected to the login page.
+
+- [AC-12] A student who signs in with a valid seeded account and opens the upcoming meetings page sees all seeded upcoming meetings belonging to their groups, with each meeting's group name, date, time and physical location.
+
+- [AC-13] When a seeded upcoming meeting is deleted from the database and the student reloads the upcoming meetings page, that meeting no longer appears in the list.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -59,3 +127,18 @@
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
+
+- Passed:
+  - AC-11: Unauthenticated visitors are redirected to `/login.html` when opening the Upcoming Meetings page.
+  - AC-12: The signed-in seeded student sees upcoming meetings belonging to their active groups, including group name, date and time, and physical location.
+  - AC-13: A meeting deleted directly from PostgreSQL no longer appears after reloading the Upcoming Meetings page.
+  - The unauthenticated API check returns `401 Unauthorized` for `GET /api/meetings/upcoming`.
+  - Automated Slice 1 tests passed: 3/3 (AC-11, AC-12, AC-13).
+
+- Missed:
+  - The initial authentication middleware used `req.path` to identify API requests. Because the middleware runs inside a mounted Express router, the API request was incorrectly treated as a page request and returned `302 Found` instead of `401 Unauthorized`.
+  - The automated tests did not catch this incorrect API response. It was discovered during manual verification.
+
+- Changed:
+  - Clarified the authentication requirement in the Slice 1 specification: unauthenticated access to the Upcoming Meetings page must redirect to `/login.html`, while an unauthenticated request to `GET /api/meetings/upcoming` must return HTTP `401 Unauthorized`.
+  - Updated the first relevant Slice 1 criterion to explicitly distinguish page redirects from API authentication responses.

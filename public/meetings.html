@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upcoming Meetings - StudyGroups</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/meetings.html" class="nav-brand">StudyGroups</a>
+    <div class="nav-links">
+      <a href="/meetings.html" class="nav-link active">Upcoming Meetings</a>
+      <button id="logoutBtn" class="btn-logout">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>Upcoming Meetings</h1>
+      <p>Study meetings scheduled for your study groups</p>
+    </div>
+
+    <div id="meetingsContainer" class="meetings-grid">
+      <div class="loading">Loading upcoming meetings...</div>
+    </div>
+  </div>
+
+  <script src="/js/meetings.js"></script>
+</body>
+</html>
