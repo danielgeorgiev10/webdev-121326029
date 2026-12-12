@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS courses (
 CREATE TABLE IF NOT EXISTS study_groups (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL DEFAULT 'No description provided',
     course_id UUID NOT NULL REFERENCES courses(id),
     owner_id UUID NOT NULL REFERENCES users(id),
     max_capacity INTEGER NOT NULL

@@ -3,6 +3,13 @@ const router = express.Router();
 const groupService = require('../services/groupService');
 const { requireAuth } = require('../middleware/auth');
 
+function sendServiceError(res, err) {
+  if (err.status && [400, 401, 403, 404, 409].includes(err.status)) {
+    return res.status(err.status).json({ error: err.message });
+  }
+  return res.status(500).json({ error: 'Internal server error' });
+}
+
 /**
  * GET /api/groups/owned
  * Returns only the groups owned by the currently authenticated user.
@@ -13,7 +20,92 @@ router.get('/owned', requireAuth, async (req, res) => {
     const groups = await groupService.getOwnedGroups(userId);
     return res.status(200).json(groups);
   } catch (err) {
-    return res.status(500).json({ error: 'Internal server error' });
+    return sendServiceError(res, err);
+  }
+});
+
+router.get('/open', requireAuth, async (req, res) => {
+  try {
+    const groups = await groupService.searchOpenGroups(req.query);
+    return res.status(200).json(groups);
+  } catch (err) {
+    return sendServiceError(res, err);
+  }
+});
+
+router.get('/my', requireAuth, async (req, res) => {
+  try {
+    const groups = await groupService.getMyGroups(req.user.user_id);
+    return res.status(200).json(groups);
+  } catch (err) {
+    return sendServiceError(res, err);
+  }
+});
+
+router.get('/invitations', requireAuth, async (req, res) => {
+  try {
+    const invitations = await groupService.getPendingInvitations(req.user.user_id);
+    return res.status(200).json(invitations);
+  } catch (err) {
+    return sendServiceError(res, err);
+  }
+});
+
+router.get('/:groupId', requireAuth, async (req, res) => {
+  try {
+    const group = await groupService.getGroupDetails(req.user.user_id, req.params.groupId);
+    return res.status(200).json(group);
+  } catch (err) {
+    return sendServiceError(res, err);
+  }
+});
+
+router.post('/', requireAuth, async (req, res) => {
+  try {
+    const group = await groupService.createGroup(req.user.user_id, req.body);
+    return res.status(201).json(group);
+  } catch (err) {
+    return sendServiceError(res, err);
+  }
+});
+
+router.post('/:groupId/join', requireAuth, async (req, res) => {
+  try {
+    const result = await groupService.joinGroup(req.user.user_id, req.params.groupId);
+    return res.status(200).json(result);
+  } catch (err) {
+    return sendServiceError(res, err);
+  }
+});
+
+router.post('/:groupId/invitations', requireAuth, async (req, res) => {
+  try {
+    const invitation = await groupService.inviteStudent(
+      req.user.user_id,
+      req.params.groupId,
+      req.body.email
+    );
+    return res.status(201).json(invitation);
+  } catch (err) {
+    return sendServiceError(res, err);
+  }
+});
+
+router.post('/:groupId/invitations/accept', requireAuth, async (req, res) => {
+  try {
+    const result = await groupService.acceptInvitation(req.user.user_id, req.params.groupId);
+    return res.status(200).json(result);
+  } catch (err) {
+    return sendServiceError(res, err);
+  }
+});
+
+router.post('/:groupId/invitations/decline', requireAuth, async (req, res) => {
+  try {
+    const result = await groupService.declineInvitation(req.user.user_id, req.params.groupId);
+    return res.status(200).json(result);
+  } catch (err) {
+    return sendServiceError(res, err);
   }
 });
 
