@@ -83,8 +83,23 @@ Study groups.
      - Study Assistant, where students can ask questions about open groups and upcoming meetings
 
 ## Architecture
-<!-- Exercise 3. One request traced through every layer, naming the file for each one,
-     plus one place where your own code does not match this layering. -->
+
+The request and response lifecycle for creating a study meeting spans the Express backend and the browser frontend, structured as follows:
+
+### Request Path (Server)
+1. **Authentication Middleware (`src/middleware/auth.js`, `requireAuth`)**: Intercepts incoming requests to `/api/meetings`. It reads the `sessionId` cookie, calls `authService.authorize(sessionId)`, and populates `req.user` with the active session. If unauthenticated, it returns HTTP `401 Unauthorized` for API routes.
+2. **Route Handler (`src/routes/meetings.js`, `POST /`)**: Receives the authenticated request, extracts `req.user.user_id`, and delegates execution to `meetingService.createMeeting(userId, req.body)`. It maps service error status codes (`400`, `403`, `404`) to HTTP responses, returning `201 Created` with the created meeting JSON on success.
+3. **Service Layer (`src/services/meetingService.js`, `createMeeting`)**: Holds all business rules and validations. It validates `group_id` (UUID format), `meeting_at` (non-empty string, valid date, future time), and `location` (non-empty trimmed string). It calls `meetingRepo.findGroupById(group_id)`, verifies group existence (returning 404 if missing), checks group ownership (`group.owner_id === userId`, returning 403 if unauthorized), and invokes `meetingRepo.insertMeeting()`.
+4. **Data Access Layer (`src/data/meetingRepo.js`, `findGroupById`, `insertMeeting`)**: Executes parameterized SQL queries against PostgreSQL via `src/data/db.js` to fetch study group records and insert new meeting records into the `meetings` table.
+
+### Response Path (Browser)
+5. **HTML View (`public/meetings.html`)**: Serves the Upcoming Meetings page, containing the persistent top navigation bar, the meeting creation form card (`#createMeetingForm`) with a group selector (`#groupSelect`), date/time picker (`#meetingAtInput`), location input (`#locationInput`), submit button (`#submitMeetingBtn`), and the meetings grid container (`#meetingsContainer`).
+6. **State & DOM Update Logic (`public/js/meetings.js`, `loadOwnedGroups`, `renderOwnedGroups`)**: On page load, `loadOwnedGroups()` fetches `GET /api/groups/owned`. `renderOwnedGroups()` populates the group selector with groups owned by the student or disables the form if no owned groups exist.
+7. **REST Request Dispatcher (`public/js/meetings.js`, form `submit` event listener)**: Intercepts form submission, converts `datetime-local` input to an ISO 8601 UTC string via `toISOString()`, disables the submit button to prevent duplicate submissions, and sends `POST /api/meetings` with `group_id`, `meeting_at`, and `location` in JSON format.
+8. **List Refresh (`public/js/meetings.js`, `loadMeetings`, `loadOwnedGroups`)**: Upon receiving HTTP `201 Created`, the script displays a success alert, resets the form, and re-invokes `loadOwnedGroups()` and `loadMeetings()` to refresh both the group selector state and the upcoming meetings grid (`#meetingsContainer`).
+
+### Layer Separation Note
+While the backend strictly separates transport routing (`src/routes/meetings.js`), business logic (`src/services/meetingService.js`), and database access (`src/data/meetingRepo.js`), the frontend implementation in `public/js/meetings.js` combines UI/state/DOM manipulation logic and direct `fetch()` REST API requests into a single file, with no separate frontend API module. This coupling is currently retained because the application frontend is lightweight and scope-limited; introducing a separate frontend API abstraction for this single page would add unnecessary files and complexity without sufficient benefit at this stage.
 
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
@@ -119,11 +134,46 @@ Study groups.
 
 - [AC-13] When a seeded upcoming meeting is deleted from the database and the student reloads the upcoming meetings page, that meeting no longer appears in the list.
 
+### Slice 2: Create a study meeting
+
+#### Supporting API Requirement: Owned Groups
+To support meeting creation, the application requires an endpoint to retrieve groups owned by the authenticated student.
+- **Endpoint**: `GET /api/groups/owned`
+- **Authentication**: Required. Unauthenticated requests must return `401 Unauthorized`.
+- **Behavior**: Returns a JSON array of study groups where the `owner_id` matches the authenticated user ID.
+- **Response fields**: `id`, `name`, `course_id`.
+- **Empty state**: Returns an empty array `[]` with status `200 OK` if the user owns no groups.
+
+- [AC-14] A group owner can create a meeting for a group they own by providing a future date and time and a physical location.
+
+- [AC-15] A meeting cannot be created for a group that does not exist; the request is refused with 404.
+
+- [AC-16] A student who is not the group owner cannot create a meeting for that group; the request is refused with 403.
+
+- [AC-17] A meeting with a date and time in the past is refused with 400.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-1 |  |
+| AC-1 | |
+| AC-2 | |
+| AC-3 | |
+| AC-4 | |
+| AC-5 | |
+| AC-6 | |
+| AC-7 | |
+| AC-8 | |
+| AC-9 | |
+| AC-10 | |
+| AC-11 | test/slice1.test.js — [AC-11] A visitor who opens the upcoming meetings page without signing in is redirected to the login page |
+| AC-12 | test/slice1.test.js — [AC-12] A student who signs in with a valid test account and opens the upcoming meetings page sees all upcoming meetings belonging to their groups, with each meeting's group name, date, time and physical location |
+| AC-13 | test/slice1.test.js — [AC-13] When an upcoming meeting is deleted from the database and the student reloads the upcoming meetings page, that meeting no longer appears in the list |
+| AC-14 | test/slice2.test.js — [AC-14] A group owner can create a meeting for a group they own by providing a future date and time and a physical location |
+| AC-15 | test/slice2.test.js — [AC-15] A meeting cannot be created for a group that does not exist; the request is refused with 404 |
+| AC-16 | test/slice2.test.js — [AC-16] A student who is not the group owner cannot create a meeting for that group; the request is refused with 403 |
+| AC-17 | test/slice2.test.js — [AC-17] A meeting with a date and time in the past is refused with 400 |
+| Supporting Requirement (Owned Groups API) | test/ownedGroups.test.js — [AC-OwnedGroups-1] Unauthenticated request to GET /api/groups/owned returns 401<br>test/ownedGroups.test.js — [AC-OwnedGroups-2] Authenticated user with owned groups receives only their own groups<br>test/ownedGroups.test.js — [AC-OwnedGroups-3] Authenticated user with no owned groups receives an empty array |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

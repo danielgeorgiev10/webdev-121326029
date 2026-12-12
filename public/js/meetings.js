@@ -1,6 +1,16 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const container = document.getElementById('meetingsContainer');
   const logoutBtn = document.getElementById('logoutBtn');
+  const createMeetingForm = document.getElementById('createMeetingForm');
+  const groupSelect = document.getElementById('groupSelect');
+  const meetingAtInput = document.getElementById('meetingAtInput');
+  const locationInput = document.getElementById('locationInput');
+  const submitMeetingBtn = document.getElementById('submitMeetingBtn');
+  const formAlert = document.getElementById('formAlert');
+  const formSuccess = document.getElementById('formSuccess');
+
+  // Tracks whether the user owns at least one group and groups loaded successfully
+  let hasOwnedGroups = false;
 
   async function loadMeetings() {
     try {
@@ -21,10 +31,65 @@ document.addEventListener('DOMContentLoaded', async () => {
       container.innerHTML = `
         <div class="empty-state">
           <h3>Error loading meetings</h3>
-          <p>${err.message}</p>
+          <p>${escapeHtml(err.message || 'An error occurred while loading meetings.')}</p>
         </div>
       `;
     }
+  }
+
+  async function loadOwnedGroups() {
+    try {
+      const response = await fetch('/api/groups/owned');
+
+      if (response.status === 401) {
+        window.location.href = '/login.html';
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error('Failed to load your study groups');
+      }
+
+      let groups;
+      try {
+        groups = await response.json();
+      } catch (parseErr) {
+        throw new Error('Unexpected response while loading study groups');
+      }
+
+      if (!Array.isArray(groups)) {
+        throw new Error('Invalid study groups data received');
+      }
+
+      renderOwnedGroups(groups);
+    } catch (err) {
+      hasOwnedGroups = false;
+      groupSelect.innerHTML = `<option value="">Error loading groups</option>`;
+      groupSelect.disabled = true;
+      submitMeetingBtn.disabled = true;
+      submitMeetingBtn.style.opacity = '0.5';
+      showAlert(err.message || 'Error loading study groups');
+    }
+  }
+
+  function renderOwnedGroups(groups) {
+    if (!Array.isArray(groups) || groups.length === 0) {
+      hasOwnedGroups = false;
+      groupSelect.innerHTML = `<option value="">You must own a study group to schedule meetings</option>`;
+      groupSelect.disabled = true;
+      submitMeetingBtn.disabled = true;
+      submitMeetingBtn.style.opacity = '0.5';
+      return;
+    }
+
+    hasOwnedGroups = true;
+    groupSelect.innerHTML = `
+      <option value="">Select a study group...</option>
+      ${groups.map(group => `<option value="${escapeHtml(group.id)}">${escapeHtml(group.name)}</option>`).join('')}
+    `;
+    groupSelect.disabled = false;
+    submitMeetingBtn.disabled = false;
+    submitMeetingBtn.style.opacity = '1';
   }
 
   function renderMeetings(meetings) {
@@ -66,8 +131,100 @@ document.addEventListener('DOMContentLoaded', async () => {
     }).join('');
   }
 
+  function showAlert(message) {
+    formAlert.textContent = message;
+    formAlert.style.display = 'block';
+    formSuccess.style.display = 'none';
+  }
+
+  function showSuccess(message) {
+    formSuccess.textContent = message;
+    formSuccess.style.display = 'block';
+    formAlert.style.display = 'none';
+  }
+
+  function clearAlerts() {
+    formAlert.style.display = 'none';
+    formSuccess.style.display = 'none';
+  }
+
+  createMeetingForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAlerts();
+
+    const groupId = groupSelect.value;
+    const meetingAtVal = meetingAtInput.value;
+    const locationVal = locationInput.value.trim();
+
+    if (!groupId) {
+      showAlert('Please select a study group.');
+      return;
+    }
+
+    if (!meetingAtVal) {
+      showAlert('Please select a date and time.');
+      return;
+    }
+
+    const parsedDate = new Date(meetingAtVal);
+    if (isNaN(parsedDate.getTime())) {
+      showAlert('Please enter a valid date and time.');
+      return;
+    }
+
+    const meetingAtIso = parsedDate.toISOString();
+
+    if (!locationVal) {
+      showAlert('Please enter a physical location.');
+      return;
+    }
+
+    submitMeetingBtn.disabled = true;
+    submitMeetingBtn.textContent = 'Scheduling...';
+
+    try {
+      const response = await fetch('/api/meetings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          group_id: groupId,
+          meeting_at: meetingAtIso,
+          location: locationVal
+        })
+      });
+
+      if (response.status === 401) {
+        window.location.href = '/login.html';
+        return;
+      }
+
+      let data;
+      try {
+        data = await response.json();
+      } catch (parseErr) {
+        throw new Error('Unexpected response from server');
+      }
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to schedule meeting');
+      }
+
+      showSuccess('Meeting scheduled successfully!');
+      createMeetingForm.reset();
+      await loadOwnedGroups();
+      await loadMeetings();
+
+    } catch (err) {
+      showAlert(err.message || 'Network error occurred. Please try again.');
+    } finally {
+      submitMeetingBtn.textContent = 'Schedule Meeting';
+      submitMeetingBtn.disabled = !hasOwnedGroups;
+      submitMeetingBtn.style.opacity = hasOwnedGroups ? '1' : '0.5';
+    }
+  });
+
   function escapeHtml(str) {
-    return str
+    return String(str ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -85,5 +242,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  loadOwnedGroups();
   loadMeetings();
 });

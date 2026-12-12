@@ -270,3 +270,29 @@ body {
     padding: 1rem;
   }
 }
+
+/* Meeting Form Card & Alerts */
+.meeting-form-card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border-color);
+  margin-bottom: 2rem;
+}
+
+.meeting-form-card h2 {
+  font-size: 1.25rem;
+  margin-bottom: 1.25rem;
+  color: var(--text-main);
+}
+
+.alert-success {
+  background-color: #f0fdf4;
+  color: var(--success-color);
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid #bbf7d0;
+}

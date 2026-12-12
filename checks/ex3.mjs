@@ -15,7 +15,14 @@ check('automated tests exist', tests.length > 0, 'at least one test for the rule
 const pkg = json('package.json');
 const python = existsSync('pytest.ini') || existsSync('pyproject.toml') || existsSync('requirements.txt');
 if (pkg?.scripts?.test) {
-  const { code, out } = run('npm', ['test']);
+  const npmCommand = process.platform === 'win32' ? 'cmd.exe' : 'npm';
+  const npmArgs = process.platform === 'win32'
+    ? ['/d', '/s', '/c', 'npm.cmd test']
+    : ['test'];
+
+  const { code, out } = run(npmCommand, npmArgs);
+  check('the test suite passes', code === 0, code === 0 ? '' : out.split('\n').filter(Boolean).slice(-3).join(' | '));
+} else if (python) {
   check('the test suite passes', code === 0, code === 0 ? '' : out.split('\n').filter(Boolean).slice(-3).join(' | '));
 } else if (python) {
   const { code, out } = run('python3', ['-m', 'pytest', '-q']);

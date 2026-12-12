@@ -20,6 +20,28 @@ async function findUpcomingMeetingsByUser(userId) {
   return result.rows;
 }
 
+async function findGroupById(groupId) {
+  const query = `
+    SELECT id, name, course_id, owner_id, max_capacity
+    FROM study_groups
+    WHERE id = $1
+  `;
+  const result = await db.query(query, [groupId]);
+  return result.rows[0] || null;
+}
+
+async function insertMeeting({ group_id, meeting_at, location }) {
+  const query = `
+    INSERT INTO meetings (group_id, meeting_at, location)
+    VALUES ($1, $2, $3)
+    RETURNING id, group_id, meeting_at, location
+  `;
+  const result = await db.query(query, [group_id, meeting_at, location]);
+  return result.rows[0];
+}
+
 module.exports = {
-  findUpcomingMeetingsByUser
+  findUpcomingMeetingsByUser,
+  findGroupById,
+  insertMeeting
 };

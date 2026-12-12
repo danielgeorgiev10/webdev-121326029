@@ -21,6 +21,38 @@
       <p>Study meetings scheduled for your study groups</p>
     </div>
 
+    <!-- Meeting Creation Form Card -->
+    <div class="meeting-form-card">
+      <h2>Schedule a Study Meeting</h2>
+      <form id="createMeetingForm">
+        <div id="formAlert" class="alert-error" style="display: none;"></div>
+        <div id="formSuccess" class="alert-success" style="display: none;"></div>
+
+        <div class="form-group">
+          <label for="groupSelect" class="form-label">Study Group</label>
+          <select id="groupSelect" class="form-input" required>
+            <option value="">Loading your groups...</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="meetingAtInput" class="form-label">Date and Time</label>
+          <input type="datetime-local" id="meetingAtInput" class="form-input" required>
+        </div>
+
+        <div class="form-group">
+          <label for="locationInput" class="form-label">Physical Location</label>
+          <input type="text" id="locationInput" class="form-input" placeholder="e.g., Library Room 101" required>
+        </div>
+
+        <button type="submit" class="btn-primary" id="submitMeetingBtn">Schedule Meeting</button>
+      </form>
+    </div>
+
+    <div class="page-header" style="margin-top: 2rem;">
+      <h2>Your Scheduled Meetings</h2>
+    </div>
+
     <div id="meetingsContainer" class="meetings-grid">
       <div class="loading">Loading upcoming meetings...</div>
     </div>

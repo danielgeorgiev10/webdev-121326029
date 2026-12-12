@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node --env-file=.env src/server.js",
-    "test": "node --test",
+    "test": "node --env-file=.env --test",
     "mcp": "node mcp-server/server.js"
   },
   "repository": {
