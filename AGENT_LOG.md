@@ -106,3 +106,11 @@ Request body: `group_id`, `meeting_at`, `location`.
   - `POST /api/meetings`
 - Decision: Pause Step 4 and introduce an intermediate backend task to implement an authenticated endpoint that returns only groups owned by the current user.
 - Code changes: None. No code changes have been made during the blocker investigation.
+
+## 2026-12-12 · Exercise 3 Full Feature
+
+- Goal: Complete AC-1 through AC-10, add the three authenticated StudyGroups MCP tools, and implement the data-grounded Study Assistant.
+- Checkpoints: Added group create/search/join and invitation workflows with database-backed tests; added responsive group, invitation and details screens; connected the project MCP tools to existing services and authorized them through `MCP_TOKEN`; implemented a server-side Gemini client with timeout, explicit failure messages, and fake-client tests; added meeting creation and meeting-list UI to group details; completed AC traceability.
+- Data handling: The model can only call read-only project tools. Its selected record IDs are checked against tool results, and displayed fields are allowlisted from those results. No real provider requests were made during tests.
+- Database: Applied the existing additive `002_group_features.sql` migration to the local database with explicit approval; no destructive database operations or new migrations.
+- Verification: `node checks/ex3.mjs` passed all 18 checks. No dependencies were installed and the agent created no commits.

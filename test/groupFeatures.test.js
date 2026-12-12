@@ -431,3 +431,119 @@ test('My Groups endpoint returns only active memberships for the signed-in stude
     });
   }
 });
+
+test('[AC-9] A group owner creates a meeting from group details and sees it in the group meeting list', async () => {
+  const owner = await createUser('owner-ac9');
+  const courseId = await createCourse('Course AC9');
+  const groupId = await createGroup(owner.id, courseId, { name: 'Owner AC9 Group' });
+  const location = `Library Room ${crypto.randomUUID()}`;
+  const meetingAt = new Date(Date.now() + 86400000).toISOString();
+  let meetingId = null;
+
+  try {
+    const cookie = await login(owner);
+    const pageResponse = await fetch(
+      `${baseUrl}/group-details.html?id=${encodeURIComponent(groupId)}`,
+      { headers: { Cookie: cookie } }
+    );
+    assert.strictEqual(pageResponse.status, 200);
+    const page = await pageResponse.text();
+    assert.match(page, /id="createMeetingForm"/);
+    assert.match(page, /id="groupMeetingsContainer"/);
+
+    const createResponse = await fetch(`${baseUrl}/api/meetings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({
+        group_id: groupId,
+        meeting_at: meetingAt,
+        location
+      })
+    });
+    assert.strictEqual(createResponse.status, 201);
+    const created = await createResponse.json();
+    meetingId = created.id;
+    assert.strictEqual(created.group_id, groupId);
+    assert.strictEqual(created.location, location);
+
+    const meetingsResponse = await fetch(`${baseUrl}/api/meetings/upcoming`, {
+      headers: { Cookie: cookie }
+    });
+    assert.strictEqual(meetingsResponse.status, 200);
+    const meetings = await meetingsResponse.json();
+    const visibleMeeting = meetings.find((meeting) => meeting.id === meetingId);
+    assert.ok(visibleMeeting);
+    assert.strictEqual(visibleMeeting.group_id, groupId);
+    assert.strictEqual(visibleMeeting.group_name, 'Owner AC9 Group');
+    assert.strictEqual(visibleMeeting.location, location);
+    assert.strictEqual(new Date(visibleMeeting.meeting_at).toISOString(), meetingAt);
+  } finally {
+    await cleanup({
+      userIds: [owner.id],
+      courseIds: [courseId],
+      groupIds: [groupId]
+    });
+  }
+});
+
+test('[AC-10] A group member sees upcoming meetings from all their groups and no others', async () => {
+  const owner = await createUser('owner-ac10');
+  const member = await createUser('member-ac10');
+  const courseId = await createCourse('Course AC10');
+  const firstGroupId = await createGroup(owner.id, courseId, { name: 'Calculus Group' });
+  const secondGroupId = await createGroup(owner.id, courseId, { name: 'Physics Group' });
+  const otherGroupId = await createGroup(owner.id, courseId, { name: 'Chemistry Group' });
+  const firstLocation = `Room A ${crypto.randomUUID()}`;
+  const secondLocation = `Room B ${crypto.randomUUID()}`;
+  const otherLocation = `Room C ${crypto.randomUUID()}`;
+  const meetingAt = new Date(Date.now() + 86400000).toISOString();
+
+  await db.query(
+    "INSERT INTO memberships (user_id, group_id, status) VALUES ($1, $2, 'active'), ($1, $3, 'active')",
+    [member.id, firstGroupId, secondGroupId]
+  );
+  const insertedMeetings = await Promise.all([
+    db.query(
+      'INSERT INTO meetings (group_id, meeting_at, location) VALUES ($1, $2, $3) RETURNING id',
+      [firstGroupId, meetingAt, firstLocation]
+    ),
+    db.query(
+      'INSERT INTO meetings (group_id, meeting_at, location) VALUES ($1, $2, $3) RETURNING id',
+      [secondGroupId, meetingAt, secondLocation]
+    ),
+    db.query(
+      'INSERT INTO meetings (group_id, meeting_at, location) VALUES ($1, $2, $3) RETURNING id',
+      [otherGroupId, meetingAt, otherLocation]
+    )
+  ]);
+  const firstMeetingId = insertedMeetings[0].rows[0].id;
+  const secondMeetingId = insertedMeetings[1].rows[0].id;
+  const otherMeetingId = insertedMeetings[2].rows[0].id;
+
+  try {
+    const cookie = await login(member);
+    const response = await fetch(`${baseUrl}/api/meetings/upcoming`, {
+      headers: { Cookie: cookie }
+    });
+    assert.strictEqual(response.status, 200);
+    const meetings = await response.json();
+    const firstMeeting = meetings.find((meeting) => meeting.id === firstMeetingId);
+    const secondMeeting = meetings.find((meeting) => meeting.id === secondMeetingId);
+
+    assert.ok(firstMeeting);
+    assert.ok(secondMeeting);
+    assert.strictEqual(firstMeeting.group_name, 'Calculus Group');
+    assert.strictEqual(firstMeeting.location, firstLocation);
+    assert.strictEqual(new Date(firstMeeting.meeting_at).toISOString(), meetingAt);
+    assert.strictEqual(secondMeeting.group_name, 'Physics Group');
+    assert.strictEqual(secondMeeting.location, secondLocation);
+    assert.strictEqual(new Date(secondMeeting.meeting_at).toISOString(), meetingAt);
+    assert.strictEqual(meetings.some((meeting) => meeting.id === otherMeetingId), false);
+  } finally {
+    await cleanup({
+      userIds: [owner.id, member.id],
+      courseIds: [courseId],
+      groupIds: [firstGroupId, secondGroupId, otherGroupId]
+    });
+  }
+});

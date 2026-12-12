@@ -24,6 +24,30 @@
       <div class="loading">Loading group details...</div>
     </div>
 
+    <section class="content-card section">
+      <h2>Upcoming Meetings</h2>
+      <div id="groupMeetingsContainer" class="meetings-grid" aria-live="polite">
+        <div class="loading">Loading this group's meetings...</div>
+      </div>
+    </section>
+
+    <section id="createMeetingSection" class="content-card section hidden">
+      <h2>Schedule a Study Meeting</h2>
+      <div id="meetingAlert" class="alert-error" role="alert"></div>
+      <div id="meetingSuccess" class="alert-success" role="status"></div>
+      <form id="createMeetingForm">
+        <div class="form-group">
+          <label class="form-label" for="meetingAtInput">Date and Time</label>
+          <input class="form-input" id="meetingAtInput" type="datetime-local" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="meetingLocationInput">Physical Location</label>
+          <input class="form-input" id="meetingLocationInput" required maxlength="500" placeholder="e.g., Library Room 101">
+        </div>
+        <button id="createMeetingBtn" class="btn-primary" type="submit">Schedule Meeting</button>
+      </form>
+    </section>
+
     <section id="inviteSection" class="content-card hidden">
       <h2>Invite a Student</h2>
       <div id="inviteAlert" class="alert-error" role="alert"></div>

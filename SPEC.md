@@ -164,8 +164,8 @@ To support meeting creation, the application requires an endpoint to retrieve gr
 | AC-6 | |
 | AC-7 | |
 | AC-8 | |
-| AC-9 | |
-| AC-10 | |
+| AC-9 | test/groupFeatures.test.js — [AC-9] A group owner creates a meeting from group details and sees it in the group's meeting list |
+| AC-10 | test/groupFeatures.test.js — [AC-10] A group member sees upcoming meetings from all their groups and no others |
 | AC-11 | test/slice1.test.js — [AC-11] A visitor who opens the upcoming meetings page without signing in is redirected to the login page |
 | AC-12 | test/slice1.test.js — [AC-12] A student who signs in with a valid test account and opens the upcoming meetings page sees all upcoming meetings belonging to their groups, with each meeting's group name, date, time and physical location |
 | AC-13 | test/slice1.test.js — [AC-13] When an upcoming meeting is deleted from the database and the student reloads the upcoming meetings page, that meeting no longer appears in the list |
