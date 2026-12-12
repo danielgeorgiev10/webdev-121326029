@@ -40,6 +40,15 @@ It prints one line per check. Fix the failures yourself: the agent may explain a
 <!-- The exact command, so the lecturer can run your server too. -->
 npm run --silent mcp
 
+## StudyGroups project tools
+
+The server also exposes `search_open_groups`, `list_my_groups`, and
+`list_upcoming_meetings`. Each tool resolves `MCP_TOKEN` through the application's
+`authService.authorize()` and delegates to the same group or meeting service used by
+the HTTP API. Set `MCP_TOKEN` to the session ID of a signed-in student; expired or
+missing sessions are rejected. The project tools are read-only and do not query the
+database directly.
+
 ## Session transcript
 node mcp-server/server.js
 
