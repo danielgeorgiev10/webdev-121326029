@@ -4,6 +4,7 @@ const path = require('path');
 const authRoutes = require('./routes/auth');
 const meetingRoutes = require('./routes/meetings');
 const groupRoutes = require('./routes/groups');
+const assistantRoutes = require('./routes/assistant');
 const { requireAuth } = require('./middleware/auth');
 
 const app = express();
@@ -31,10 +32,15 @@ app.get('/invitations.html', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, '../public/invitations.html'));
 });
 
+app.get('/assistant.html', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/assistant.html'));
+});
+
 app.use(express.static(path.join(__dirname, '../public')));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/meetings', meetingRoutes);
 app.use('/api/groups', groupRoutes);
+app.use('/api/assistant', assistantRoutes);
 
 module.exports = app;

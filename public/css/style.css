@@ -416,6 +416,35 @@ body {
   display: none;
 }
 
+.assistant-card {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.assistant-data-note {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin: -0.5rem 0 1rem;
+}
+
+.assistant-status {
+  min-height: 1.5rem;
+  color: var(--text-muted);
+  margin-top: 1rem;
+}
+
+.assistant-answer {
+  margin-top: 1.5rem;
+}
+
+.assistant-answer h2 {
+  margin-bottom: 0.75rem;
+}
+
+.assistant-summary {
+  margin-bottom: 1rem;
+}
+
 textarea.form-input {
   resize: vertical;
 }
