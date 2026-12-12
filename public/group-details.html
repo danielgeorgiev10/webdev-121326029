@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Group Details - StudyGroups</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/groups.html" class="nav-brand">StudyGroups</a>
+    <div class="nav-links">
+      <a href="/groups.html" class="nav-link">Groups</a>
+      <a href="/my-groups.html" class="nav-link">My Groups</a>
+      <a href="/invitations.html" class="nav-link">My Invitations</a>
+      <a href="/meetings.html" class="nav-link">Upcoming Meetings</a>
+      <button id="logoutBtn" class="btn-logout">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="groupDetails" aria-live="polite">
+      <div class="loading">Loading group details...</div>
+    </div>
+
+    <section id="inviteSection" class="content-card hidden">
+      <h2>Invite a Student</h2>
+      <div id="inviteAlert" class="alert-error" role="alert"></div>
+      <div id="inviteSuccess" class="alert-success" role="status"></div>
+      <form id="inviteForm">
+        <div class="form-group">
+          <label class="form-label" for="inviteEmail">Student email</label>
+          <input class="form-input" id="inviteEmail" type="email" required>
+        </div>
+        <button id="inviteBtn" class="btn-primary" type="submit">Send invitation</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/js/group-details.js"></script>
+</body>
+</html>

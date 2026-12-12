@@ -15,6 +15,22 @@ app.get('/meetings.html', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, '../public/meetings.html'));
 });
 
+app.get('/groups.html', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/groups.html'));
+});
+
+app.get('/my-groups.html', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/my-groups.html'));
+});
+
+app.get('/group-details.html', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/group-details.html'));
+});
+
+app.get('/invitations.html', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/invitations.html'));
+});
+
 app.use(express.static(path.join(__dirname, '../public')));
 
 app.use('/api/auth', authRoutes);

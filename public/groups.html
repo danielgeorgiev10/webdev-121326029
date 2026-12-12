@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Study Groups - StudyGroups</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/groups.html" class="nav-brand">StudyGroups</a>
+    <div class="nav-links">
+      <a href="/groups.html" class="nav-link active">Groups</a>
+      <a href="/my-groups.html" class="nav-link">My Groups</a>
+      <a href="/invitations.html" class="nav-link">My Invitations</a>
+      <a href="/meetings.html" class="nav-link">Upcoming Meetings</a>
+      <button id="logoutBtn" class="btn-logout">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="page-header">
+      <h1>Study Groups</h1>
+      <p>Find an open group or create one for your course.</p>
+    </div>
+
+    <section class="content-card">
+      <h2>Create a Study Group</h2>
+      <div id="createAlert" class="alert-error" role="alert"></div>
+      <form id="createGroupForm">
+        <div class="form-group">
+          <label class="form-label" for="groupName">Group name</label>
+          <input class="form-input" id="groupName" name="name" required maxlength="255">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="groupDescription">Description</label>
+          <textarea class="form-input" id="groupDescription" name="description" required rows="3"></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="courseId">Course ID</label>
+            <input class="form-input" id="courseId" name="course_id" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="maxCapacity">Maximum members</label>
+            <input class="form-input" id="maxCapacity" name="max_capacity" type="number" min="1" required>
+          </div>
+        </div>
+        <button id="createGroupBtn" class="btn-primary" type="submit">Create group</button>
+      </form>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <div>
+          <h2>Open Groups</h2>
+          <p>Search by course name or group name.</p>
+        </div>
+      </div>
+
+      <form id="searchForm" class="search-form">
+        <div class="form-group">
+          <label class="form-label" for="courseSearch">Course</label>
+          <input class="form-input" id="courseSearch" name="course" placeholder="e.g. Algorithms">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="nameSearch">Group name</label>
+          <input class="form-input" id="nameSearch" name="name" placeholder="e.g. Study Circle">
+        </div>
+        <button class="btn-primary" type="submit">Search</button>
+      </form>
+
+      <div id="groupsContainer" class="groups-grid" aria-live="polite">
+        <div class="loading">Loading open groups...</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/groups.js"></script>
+</body>
+</html>
