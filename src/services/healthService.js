@@ -10,9 +10,9 @@ async function checkDatabaseHealth(timeoutMs = 5000) {
 
   try {
     await Promise.race([db.query('SELECT 1'), timeout]);
-    return { status: 'ok', database: 'connected' };
+    return { status: 'ok', db: 'ok' };
   } catch (error) {
-    return { status: 'unavailable', database: 'disconnected' };
+    return { status: 'error', db: 'down' };
   } finally {
     clearTimeout(timeoutId);
   }

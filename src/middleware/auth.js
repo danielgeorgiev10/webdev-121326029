@@ -16,10 +16,7 @@ async function requireAuth(req, res, next) {
     req.user = session;
     next();
   } catch (err) {
-    if (req.originalUrl.startsWith('/api/')) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-    return res.redirect('/login.html');
+    return next(err);
   }
 }
 

@@ -4,12 +4,16 @@ const userRepo = require('../data/userRepo');
 async function login(email, password) {
   const user = await userRepo.findUserByEmail(email);
   if (!user) {
-    throw new Error('Invalid email or password');
+    const error = new Error('Invalid email or password');
+    error.code = 'INVALID_CREDENTIALS';
+    throw error;
   }
 
   const match = await bcrypt.compare(password, user.password_hash);
   if (!match) {
-    throw new Error('Invalid email or password');
+    const error = new Error('Invalid email or password');
+    error.code = 'INVALID_CREDENTIALS';
+    throw error;
   }
 
   // Session expires in 24 hours

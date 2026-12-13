@@ -19,7 +19,7 @@ const studyAssistantService = createStudyAssistantService({
   })
 });
 
-router.post('/ask', requireAuth, async (req, res) => {
+router.post('/ask', requireAuth, async (req, res, next) => {
   try {
     const result = await studyAssistantService.answerQuestion(
       req.cookies?.sessionId,
@@ -30,7 +30,7 @@ router.post('/ask', requireAuth, async (req, res) => {
     if (error.status && [400, 401, 503].includes(error.status)) {
       return res.status(error.status).json({ error: error.message });
     }
-    return res.status(500).json({ error: 'The Study Assistant could not process the question.' });
+    return next(error);
   }
 });
 

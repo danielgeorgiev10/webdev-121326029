@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const authService = require('../services/authService');
 
-router.post('/login', async (req, res) => {
+router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -20,18 +20,21 @@ router.post('/login', async (req, res) => {
 
     return res.status(200).json({ success: true });
   } catch (err) {
-    return res.status(401).json({ error: err.message });
+    if (err.code === 'INVALID_CREDENTIALS') {
+      return res.status(401).json({ error: err.message });
+    }
+    return next(err);
   }
 });
 
-router.post('/logout', async (req, res) => {
+router.post('/logout', async (req, res, next) => {
   try {
     const sessionId = req.cookies?.sessionId;
     await authService.logout(sessionId);
     res.clearCookie('sessionId');
     return res.sendStatus(204);
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    return next(err);
   }
 });
 
