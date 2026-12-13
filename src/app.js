@@ -5,6 +5,7 @@ const authRoutes = require('./routes/auth');
 const meetingRoutes = require('./routes/meetings');
 const groupRoutes = require('./routes/groups');
 const assistantRoutes = require('./routes/assistant');
+const healthRoutes = require('./routes/health');
 const { requireAuth } = require('./middleware/auth');
 
 const app = express();
@@ -38,6 +39,7 @@ app.get('/assistant.html', requireAuth, (req, res) => {
 
 app.use(express.static(path.join(__dirname, '../public')));
 
+app.use('/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/meetings', meetingRoutes);
 app.use('/api/groups', groupRoutes);
