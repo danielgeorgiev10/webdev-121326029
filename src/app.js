@@ -13,6 +13,10 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
+app.get('/', (req, res) => {
+  res.redirect('/login.html');
+});
+
 app.use('/health', healthRoutes);
 
 app.get('/meetings.html', requireAuth, (req, res) => {

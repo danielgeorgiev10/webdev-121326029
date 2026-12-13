@@ -22,6 +22,13 @@ test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
+test('GET / redirects visitors to the login page', async () => {
+  const response = await fetch(`${baseUrl}/`, { redirect: 'manual' });
+
+  assert.strictEqual(response.status, 302);
+  assert.strictEqual(response.headers.get('location'), '/login.html');
+});
+
 test('GET /health returns 200 and JSON when the database is connected', async () => {
   const originalQuery = db.query;
   let queryText;
