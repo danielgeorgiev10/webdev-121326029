@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "test": "node --env-file-if-exists=.env --test",
-    "mcp": "node --env-file-if-exists=.env mcp-server/server.js"
+    "mcp": "node --env-file-if-exists=.env mcp-server/server.js",
+    "coverage": "node --env-file-if-exists=.env --test --experimental-test-coverage --test-coverage-include=\"src/services/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 && node --env-file-if-exists=.env --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=80"
   },
   "repository": {
     "type": "git",

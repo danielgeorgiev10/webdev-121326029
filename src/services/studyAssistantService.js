@@ -48,6 +48,8 @@ function createStudyAssistantService({
 
     const abortController = new AbortController();
     const deadline = setTimeout(() => abortController.abort(), timeoutMs);
+    let answerResult;
+    let serviceError;
 
     try {
       const toolHandlers = createToolHandlers(sessionId);
@@ -125,7 +127,8 @@ function createStudyAssistantService({
             ? `I found ${groupCount} study group(s) and ${meetingCount} upcoming meeting(s) relevant to your question.`
             : 'I could not find a relevant study group or upcoming meeting in the available data.';
 
-          return { answer, items };
+          answerResult = { answer, items };
+          break;
         }
 
         const functionResponses = [];
@@ -163,24 +166,28 @@ function createStudyAssistantService({
         contents.push(candidate, { role: 'user', parts: functionResponses });
       }
 
-      throw new Error('The model exceeded the tool-call limit.');
+      if (!answerResult) {
+        throw new Error('The model exceeded the tool-call limit.');
+      }
     } catch (error) {
       if (abortController.signal.aborted || error.code === 'MODEL_TIMEOUT') {
-        throw assistantError(503, 'The Study Assistant timed out. Please use the Groups and Upcoming Meetings pages.');
+        serviceError = assistantError(503, 'The Study Assistant timed out. Please use the Groups and Upcoming Meetings pages.');
+      } else if (error.code === 'MODEL_API_KEY_MISSING') {
+        serviceError = assistantError(503, 'The Study Assistant is not configured. Please use the Groups and Upcoming Meetings pages.');
+      } else if (error.code === 'MODEL_RATE_LIMITED') {
+        serviceError = assistantError(503, 'The Study Assistant is rate-limited. Please use the Groups and Upcoming Meetings pages.');
+      } else if (error.status) {
+        serviceError = error;
+      } else {
+        serviceError = assistantError(503, FALLBACK_MESSAGE);
       }
-      if (error.code === 'MODEL_API_KEY_MISSING') {
-        throw assistantError(503, 'The Study Assistant is not configured. Please use the Groups and Upcoming Meetings pages.');
-      }
-      if (error.code === 'MODEL_RATE_LIMITED') {
-        throw assistantError(503, 'The Study Assistant is rate-limited. Please use the Groups and Upcoming Meetings pages.');
-      }
-      if (error.status) {
-        throw error;
-      }
-      throw assistantError(503, FALLBACK_MESSAGE);
-    } finally {
-      clearTimeout(deadline);
     }
+
+    clearTimeout(deadline);
+    if (serviceError) {
+      throw serviceError;
+    }
+    return answerResult;
   }
 
   return { answerQuestion };

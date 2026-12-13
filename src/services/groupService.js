@@ -53,11 +53,11 @@ async function createGroup(userId, {
 }
 
 async function searchOpenGroups({ course = '', name = '' } = {}) {
-  if (course !== undefined && typeof course !== 'string') {
+  if (typeof course !== 'string') {
     throw serviceError(400, 'Course search must be a string');
   }
 
-  if (name !== undefined && typeof name !== 'string') {
+  if (typeof name !== 'string') {
     throw serviceError(400, 'Group name search must be a string');
   }
 

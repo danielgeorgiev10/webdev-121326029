@@ -59,6 +59,46 @@ test('GET /health returns 503 and JSON when the database is unavailable', async 
   }
 });
 
+test('health service returns a down result when its database query times out', async () => {
+  const originalQuery = db.query;
+  const originalSetTimeout = global.setTimeout;
+  let triggerTimeout;
+  db.query = () => new Promise(() => {});
+  global.setTimeout = (callback, timeoutMs) => {
+    assert.strictEqual(timeoutMs, 5000);
+    triggerTimeout = callback;
+    return 1;
+  };
+
+  try {
+    const healthCheck = healthService.checkDatabaseHealth();
+    triggerTimeout();
+    assert.deepStrictEqual(
+      await healthCheck,
+      { status: 'error', db: 'down' }
+    );
+  } finally {
+    db.query = originalQuery;
+    global.setTimeout = originalSetTimeout;
+  }
+});
+
+test('health service returns down when starting its database query throws', async () => {
+  const originalQuery = db.query;
+  db.query = () => {
+    throw new Error('query could not start');
+  };
+
+  try {
+    assert.deepStrictEqual(
+      await healthService.checkDatabaseHealth(),
+      { status: 'error', db: 'down' }
+    );
+  } finally {
+    db.query = originalQuery;
+  }
+});
+
 test('unknown paths return a short 404 response', async () => {
   const response = await fetch(`${baseUrl}/does-not-exist`);
 

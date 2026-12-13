@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const { projectTools } = require('../mcp-server/projectTools');
 const { createStudyAssistantService } = require('../src/services/studyAssistantService');
 
-function createService({ modelClient, handlers, timeoutMs } = {}) {
+function createService({ modelClient, handlers, timeoutMs, toolDefinitions = projectTools } = {}) {
   return createStudyAssistantService({
     modelClient,
-    toolDefinitions: projectTools,
+    toolDefinitions,
     createToolHandlers: () => handlers,
     timeoutMs
   });
@@ -185,4 +185,325 @@ test('Study Assistant validates empty and oversized questions before calling the
     (error) => error.status === 400
   );
   assert.strictEqual(modelCalled, false);
+});
+
+test('Study Assistant rejects requests without a session or string question', async () => {
+  let modelCalled = false;
+  const service = createService({
+    handlers: {},
+    modelClient: {
+      generateContent: async () => {
+        modelCalled = true;
+        return {};
+      }
+    }
+  });
+
+  await assert.rejects(service.answerQuestion(null, 'Find groups'), (error) => error.status === 401);
+  await assert.rejects(service.answerQuestion('session-1', null), (error) => error.status === 400);
+  assert.strictEqual(modelCalled, false);
+});
+
+test('Study Assistant returns a clear fallback when the model omits candidate parts', async () => {
+  const service = createService({
+    handlers: {},
+    modelClient: { generateContent: async () => ({ candidates: [{ content: {} }] }) }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'Find groups'),
+    (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
+  );
+});
+
+test('Study Assistant handles a response without a candidate list', async () => {
+  const service = createService({
+    handlers: {},
+    modelClient: { generateContent: async () => ({}) }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'Find groups'),
+    (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
+  );
+});
+
+test('Study Assistant supports tools with no input properties', async () => {
+  const service = createService({
+    handlers: {},
+    toolDefinitions: [{
+      name: 'empty_tool',
+      description: 'A tool without input properties',
+      inputSchema: { type: 'object' }
+    }],
+    modelClient: {
+      generateContent: async () => ({
+        candidates: [{
+          content: {
+            parts: [{ text: JSON.stringify({ record_ids: [] }) }]
+          }
+        }]
+      })
+    }
+  });
+
+  const result = await service.answerQuestion('session-1', 'Find groups');
+  assert.deepStrictEqual(result.items, []);
+  assert.match(result.answer, /could not find/i);
+});
+
+test('Study Assistant validates model selection JSON, IDs, count and types', async () => {
+  for (const text of [
+    undefined,
+    JSON.stringify({}),
+    JSON.stringify({ record_ids: Array(21).fill('id') }),
+    JSON.stringify({ record_ids: [4] })
+  ]) {
+    const service = createService({
+      handlers: {},
+      modelClient: {
+        generateContent: async () => ({
+          candidates: [{
+            content: {
+              parts: text === undefined ? [{}] : [{ text }]
+            }
+          }]
+        })
+      }
+    });
+
+    await assert.rejects(
+      service.answerQuestion('session-1', 'Find groups'),
+      (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
+    );
+  }
+});
+
+test('Study Assistant rejects unknown tools and allowed tools without handlers', async () => {
+  for (const toolName of ['unknown_tool', 'search_open_groups']) {
+    const service = createService({
+      handlers: {},
+      modelClient: {
+        generateContent: async () => ({
+          candidates: [{
+            content: {
+              parts: [{ functionCall: { name: toolName } }]
+            }
+          }]
+        })
+      }
+    });
+
+    await assert.rejects(
+      service.answerQuestion('session-1', 'Find groups'),
+      (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
+    );
+  }
+});
+
+test('Study Assistant safely returns meeting records and deduplicates selected IDs', async () => {
+  let modelCalls = 0;
+  const meeting = {
+    id: 'meeting-1',
+    group_name: 'Algorithms Circle',
+    meeting_at: '2030-01-01T10:00:00.000Z',
+    location: 'Library'
+  };
+  const service = createService({
+    handlers: {
+      list_upcoming_meetings: async () => [null, {}, { id: 4 }, meeting]
+    },
+    modelClient: {
+      generateContent: async () => {
+        modelCalls += 1;
+        if (modelCalls === 1) {
+          return {
+            candidates: [{
+              content: {
+                role: 'model',
+                parts: [{ functionCall: { name: 'list_upcoming_meetings' } }]
+              }
+            }]
+          };
+        }
+        return {
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({ record_ids: ['meeting-1', 'meeting-1'] })
+              }]
+            }
+          }]
+        };
+      }
+    }
+  });
+
+  const result = await service.answerQuestion('session-1', 'What meetings are coming up?');
+  assert.deepStrictEqual(result.items, [{
+    id: 'meeting-1',
+    type: 'meeting',
+    group_name: 'Algorithms Circle',
+    meeting_at: '2030-01-01T10:00:00.000Z',
+    location: 'Library'
+  }]);
+  assert.match(result.answer, /0 study group\(s\) and 1 upcoming meeting\(s\)/);
+});
+
+test('Study Assistant fills missing group display fields with null', async () => {
+  let modelCalls = 0;
+  const service = createService({
+    handlers: { list_my_groups: async () => [{ id: 'group-without-capacity' }] },
+    modelClient: {
+      generateContent: async () => {
+        modelCalls += 1;
+        if (modelCalls === 1) {
+          return {
+            candidates: [{
+              content: {
+                role: 'model',
+                parts: [{ functionCall: { name: 'list_my_groups' } }]
+              }
+            }]
+          };
+        }
+        return {
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({ record_ids: ['group-without-capacity'] })
+              }]
+            }
+          }]
+        };
+      }
+    }
+  });
+
+  const result = await service.answerQuestion('session-1', 'What groups have I joined?');
+  assert.deepStrictEqual(result.items[0], {
+    id: 'group-without-capacity',
+    type: 'group',
+    name: undefined,
+    description: undefined,
+    course_name: undefined,
+    course_code: undefined,
+    member_count: null,
+    max_capacity: null,
+    available_capacity: null
+  });
+});
+
+test('Study Assistant handles tool errors and non-array tool results', async () => {
+  let modelCalls = 0;
+  let handlerCalls = 0;
+  let finalRequest;
+  const service = createService({
+    handlers: {
+      search_open_groups: async () => {
+        handlerCalls += 1;
+        throw new Error(handlerCalls === 1 ? 'tool unavailable' : '');
+      }
+    },
+    modelClient: {
+      generateContent: async (request) => {
+        modelCalls += 1;
+        if (modelCalls === 1) {
+          return {
+            candidates: [{
+              content: {
+                role: 'model',
+                parts: [
+                  { functionCall: { name: 'search_open_groups' } },
+                  { functionCall: { name: 'search_open_groups', args: {} } }
+                ]
+              }
+            }]
+          };
+        }
+        finalRequest = request;
+        return {
+          candidates: [{
+            content: {
+              parts: [{ text: JSON.stringify({ record_ids: [] }) }]
+            }
+          }]
+        };
+      }
+    }
+  });
+
+  const result = await service.answerQuestion('session-1', 'Find groups');
+  assert.deepStrictEqual(result.items, []);
+  assert.strictEqual(handlerCalls, 2);
+  assert.match(result.answer, /could not find/i);
+  const toolResults = finalRequest.contents
+    .flatMap((content) => content.parts || [])
+    .filter((part) => part.functionResponse)
+    .map((part) => part.functionResponse.response.result);
+  assert.deepStrictEqual(toolResults, [
+    { error: 'tool unavailable' },
+    { error: 'The requested data could not be loaded.' }
+  ]);
+});
+
+test('Study Assistant returns a fallback when a tool loop exceeds its limit', async () => {
+  const service = createService({
+    handlers: { search_open_groups: async () => [] },
+    modelClient: {
+      generateContent: async () => ({
+        candidates: [{
+          content: {
+            role: 'model',
+            parts: [{ functionCall: { name: 'search_open_groups' } }]
+          }
+        }]
+      })
+    }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'Keep searching'),
+    (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
+  );
+});
+
+test('Study Assistant maps provider timeout and rate-limit errors to service errors', async () => {
+  for (const [code, message] of [
+    ['MODEL_TIMEOUT', /timed out/i],
+    ['MODEL_RATE_LIMITED', /rate-limited/i]
+  ]) {
+    const service = createService({
+      handlers: {},
+      modelClient: {
+        generateContent: async () => {
+          const error = new Error(code);
+          error.code = code;
+          throw error;
+        }
+      }
+    });
+
+    await assert.rejects(
+      service.answerQuestion('session-1', 'Find groups'),
+      (error) => error.status === 503 && message.test(error.message)
+    );
+  }
+});
+
+test('Study Assistant preserves status-bearing errors from tool-handler setup', async () => {
+  const service = createStudyAssistantService({
+    modelClient: { generateContent: async () => ({}) },
+    toolDefinitions: projectTools,
+    createToolHandlers: () => {
+      const error = new Error('Tool setup failed');
+      error.status = 400;
+      throw error;
+    }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'Find groups'),
+    (error) => error.status === 400 && error.message === 'Tool setup failed'
+  );
 });
