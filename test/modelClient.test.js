@@ -119,6 +119,7 @@ test('modelClient converts provider rate-limit and HTTP failures into model erro
     await assert.rejects(
       generateContent(request),
       (error) => error.code === 'MODEL_PROVIDER_ERROR'
+        && error.httpStatus === 502
         && /HTTP 502/.test(error.message)
     );
   });

@@ -3,12 +3,19 @@ const assert = require('node:assert/strict');
 const { projectTools } = require('../mcp-server/projectTools');
 const { createStudyAssistantService } = require('../src/services/studyAssistantService');
 
-function createService({ modelClient, handlers, timeoutMs, toolDefinitions = projectTools } = {}) {
+function createService({
+  modelClient,
+  handlers,
+  timeoutMs,
+  toolDefinitions = projectTools,
+  logger = () => {}
+} = {}) {
   return createStudyAssistantService({
     modelClient,
     toolDefinitions,
     createToolHandlers: () => handlers,
-    timeoutMs
+    timeoutMs,
+    logger
   });
 }
 
@@ -144,6 +151,59 @@ test('Study Assistant gives a clear fallback when the model key is missing', asy
     service.answerQuestion('session-1', 'What meetings are coming up?'),
     (error) => error.status === 503 && /not configured/i.test(error.message)
   );
+});
+
+test('Study Assistant logs provider status without logging prompt or provider message', async () => {
+  const logged = [];
+  const providerError = new Error('sensitive provider response');
+  providerError.code = 'MODEL_PROVIDER_ERROR';
+  providerError.httpStatus = 403;
+  const service = createService({
+    handlers: {},
+    logger: (...args) => logged.push(args),
+    modelClient: {
+      generateContent: async () => {
+        throw providerError;
+      }
+    }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'private question text'),
+    (error) => error.status === 503
+  );
+  assert.deepStrictEqual(logged, [[
+    '[Study Assistant] request failed',
+    { code: 'MODEL_PROVIDER_ERROR', httpStatus: 403, errorName: 'Error' }
+  ]]);
+  assert.doesNotMatch(JSON.stringify(logged), /private question text|sensitive provider response/);
+});
+
+test('Study Assistant sanitizes malformed diagnostic metadata', async () => {
+  const logged = [];
+  const service = createService({
+    handlers: {},
+    logger: (...args) => logged.push(args),
+    modelClient: {
+      generateContent: async () => {
+        throw {
+          code: 'UNSAFE PROVIDER CODE',
+          httpStatus: '403',
+          name: 7,
+          message: 'private error text'
+        };
+      }
+    }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'private question'),
+    (error) => error.status === 503
+  );
+  assert.deepStrictEqual(logged, [[
+    '[Study Assistant] request failed',
+    { code: 'UNCLASSIFIED', httpStatus: undefined, errorName: 'Error' }
+  ]]);
 });
 
 test('Study Assistant aborts a slow model call and returns a timeout fallback', async () => {
@@ -495,6 +555,7 @@ test('Study Assistant preserves status-bearing errors from tool-handler setup', 
   const service = createStudyAssistantService({
     modelClient: { generateContent: async () => ({}) },
     toolDefinitions: projectTools,
+    logger: () => {},
     createToolHandlers: () => {
       const error = new Error('Tool setup failed');
       error.status = 400;

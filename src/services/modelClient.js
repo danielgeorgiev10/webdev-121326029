@@ -1,6 +1,9 @@
-function modelError(code, message) {
+function modelError(code, message, httpStatus) {
   const error = new Error(message);
   error.code = code;
+  if (httpStatus !== undefined) {
+    error.httpStatus = httpStatus;
+  }
   return error;
 }
 
@@ -38,10 +41,14 @@ async function generateContent({
     );
 
     if (response.status === 429) {
-      throw modelError('MODEL_RATE_LIMITED', 'Gemini rate limit reached.');
+      throw modelError('MODEL_RATE_LIMITED', 'Gemini rate limit reached.', response.status);
     }
     if (!response.ok) {
-      throw modelError('MODEL_PROVIDER_ERROR', `Gemini returned HTTP ${response.status}.`);
+      throw modelError(
+        'MODEL_PROVIDER_ERROR',
+        `Gemini returned HTTP ${response.status}.`,
+        response.status
+      );
     }
 
     return await response.json();

@@ -36,7 +36,8 @@ function createStudyAssistantService({
   modelClient,
   toolDefinitions,
   createToolHandlers,
-  timeoutMs = 20000
+  timeoutMs = 20000,
+  logger = console.error
 }) {
   async function answerQuestion(sessionId, question) {
     if (!sessionId) {
@@ -170,6 +171,15 @@ function createStudyAssistantService({
         throw new Error('The model exceeded the tool-call limit.');
       }
     } catch (error) {
+      const code = typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
+        ? error.code
+        : 'UNCLASSIFIED';
+      logger('[Study Assistant] request failed', {
+        code,
+        httpStatus: Number.isInteger(error.httpStatus) ? error.httpStatus : undefined,
+        errorName: typeof error.name === 'string' ? error.name : 'Error'
+      });
+
       if (abortController.signal.aborted || error.code === 'MODEL_TIMEOUT') {
         serviceError = assistantError(503, 'The Study Assistant timed out. Please use the Groups and Upcoming Meetings pages.');
       } else if (error.code === 'MODEL_API_KEY_MISSING') {
