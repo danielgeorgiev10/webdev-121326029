@@ -131,3 +131,11 @@ Request body: `group_id`, `meeting_at`, `location`.
 - Checkpoints: Completed the UI evidence and readiness notes; verified the keyboard-only Login → read-only Groups search → Sign Out flow. `node checks/ex2.mjs` passed 32/32. `node checks/ex4.mjs` passed 33/34; the remaining failure is the known local `.env` existence false positive.
 - Went wrong: No false claim about the Render deployment was found in the reviewed Copilot work. The reported live `/health` 200 and `/` 302 were confirmed by later checks. The Exercise 4 checker still treats an ignored local `.env` as committed; the file was left untouched.
 - Changed by hand: Added UI spacing/type tokens and visible focus styling, recorded the readiness and UI evidence, and moved the owned-groups supporting API requirement outside the acceptance-criteria section. No tests or check thresholds were weakened.
+
+## 2026-12-14 · Exercise 5 adversarial review
+
+- Goal: Complete the Exercise 5 review, defence notes, MCP test-first fix, and usage/log evidence.
+- Delegated: None; Copilot worked directly. No partner repository was available, so the review covered this repository as a solo adversarial review.
+- Checkpoints: Reviewed MCP authorization, model data grounding, meeting authorization, database locking, and UI/accessibility. Added `REVIEW.md` and completed `DEFENSE.md`; `node checks/ex5.mjs` passed 16/16. The targeted MCP test passed 7/7. Copilot telemetry for this session recorded 22 model requests, 1,085,420 input tokens, 8,729 output tokens, 939,008 cache-read tokens, and 2.839578 AIU.
+- Went wrong: The review found that `search_open_groups` called `.trim()` before checking whether `course` or `name` was a string. A numeric argument therefore produced an uncontrolled `TypeError` instead of a controlled MCP validation error.
+- Changed by hand: Copilot first added and committed a failing `test(R5)` MCP type test, then added and committed the `fix(R5)` string validation. Copilot also added and committed `REVIEW.md` and the completed `DEFENSE.md`. No dependency, database, migration, secret, route, or authorization rule change was made.
