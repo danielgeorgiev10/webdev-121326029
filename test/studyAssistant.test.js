@@ -174,7 +174,13 @@ test('Study Assistant logs provider status without logging prompt or provider me
   );
   assert.deepStrictEqual(logged, [[
     '[Study Assistant] request failed',
-    { code: 'MODEL_PROVIDER_ERROR', httpStatus: 403, errorName: 'Error' }
+    {
+      code: 'MODEL_PROVIDER_ERROR',
+      phase: 'model_request',
+      httpStatus: 403,
+      errorName: 'Error',
+      sourceLocation: undefined
+    }
   ]]);
   assert.doesNotMatch(JSON.stringify(logged), /private question text|sensitive provider response/);
 });
@@ -202,7 +208,13 @@ test('Study Assistant sanitizes malformed diagnostic metadata', async () => {
   );
   assert.deepStrictEqual(logged, [[
     '[Study Assistant] request failed',
-    { code: 'UNCLASSIFIED', httpStatus: undefined, errorName: 'Error' }
+    {
+      code: 'UNCLASSIFIED',
+      phase: 'model_request',
+      httpStatus: undefined,
+      errorName: 'Error',
+      sourceLocation: undefined
+    }
   ]]);
 });
 
@@ -277,15 +289,17 @@ test('Study Assistant returns a clear fallback when the model omits candidate pa
 });
 
 test('Study Assistant handles a response without a candidate list', async () => {
-  const service = createService({
-    handlers: {},
-    modelClient: { generateContent: async () => ({}) }
-  });
+  for (const response of [{}, null]) {
+    const service = createService({
+      handlers: {},
+      modelClient: { generateContent: async () => response }
+    });
 
-  await assert.rejects(
-    service.answerQuestion('session-1', 'Find groups'),
-    (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
-  );
+    await assert.rejects(
+      service.answerQuestion('session-1', 'Find groups'),
+      (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
+    );
+  }
 });
 
 test('Study Assistant supports tools with no input properties', async () => {
@@ -315,6 +329,7 @@ test('Study Assistant supports tools with no input properties', async () => {
 test('Study Assistant validates model selection JSON, IDs, count and types', async () => {
   for (const text of [
     undefined,
+    JSON.stringify(null),
     JSON.stringify({}),
     JSON.stringify({ record_ids: Array(21).fill('id') }),
     JSON.stringify({ record_ids: [4] })

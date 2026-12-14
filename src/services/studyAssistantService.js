@@ -32,6 +32,11 @@ function toDisplayedRecord(toolName, record) {
   };
 }
 
+function getSourceLocation(error) {
+  const stack = typeof error.stack === 'string' ? error.stack : '';
+  return stack.match(/(?:src[\\/][\w./\\-]+:\d+:\d+)/)?.[0];
+}
+
 function createStudyAssistantService({
   modelClient,
   toolDefinitions,
@@ -51,6 +56,7 @@ function createStudyAssistantService({
     const deadline = setTimeout(() => abortController.abort(), timeoutMs);
     let answerResult;
     let serviceError;
+    let phase = 'tool_setup';
 
     try {
       const toolHandlers = createToolHandlers(sessionId);
@@ -78,6 +84,7 @@ function createStudyAssistantService({
       const allowedFunctionNames = toolDefinitions.map((tool) => tool.name);
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+        phase = 'model_request';
         const response = await modelClient.generateContent({
           contents,
           tools: [{ functionDeclarations: allowedTools }],
@@ -92,18 +99,20 @@ function createStudyAssistantService({
           timeoutMs: Math.max(1, timeoutMs - 1000)
         });
 
-        const candidate = response.candidates?.[0]?.content;
+        phase = 'model_response';
+        const candidate = response?.candidates?.[0]?.content;
         const parts = candidate?.parts;
         if (!Array.isArray(parts)) {
           throw new Error('The model returned no candidate content.');
         }
 
         const functionCalls = parts
-          .filter((part) => part.functionCall)
+          .filter((part) => part?.functionCall)
           .map((part) => part.functionCall);
 
         if (functionCalls.length === 0) {
-          const text = parts.find((part) => typeof part.text === 'string')?.text;
+          phase = 'record_selection';
+          const text = parts.find((part) => typeof part?.text === 'string')?.text;
           let selection;
           try {
             selection = JSON.parse(text);
@@ -111,7 +120,8 @@ function createStudyAssistantService({
             throw new Error('The model returned an invalid record selection.');
           }
 
-          if (!Array.isArray(selection.record_ids)
+          if (!selection || typeof selection !== 'object' || Array.isArray(selection)
+            || !Array.isArray(selection.record_ids)
             || selection.record_ids.length > MAX_SELECTED_RECORDS
             || selection.record_ids.some((id) => typeof id !== 'string')) {
             throw new Error('The model returned an invalid record selection.');
@@ -133,6 +143,7 @@ function createStudyAssistantService({
         }
 
         const functionResponses = [];
+        phase = 'tool_execution';
         for (const call of functionCalls) {
           if (!allowedFunctionNames.includes(call.name)
             || typeof toolHandlers[call.name] !== 'function') {
@@ -176,8 +187,10 @@ function createStudyAssistantService({
         : 'UNCLASSIFIED';
       logger('[Study Assistant] request failed', {
         code,
+        phase,
         httpStatus: Number.isInteger(error.httpStatus) ? error.httpStatus : undefined,
-        errorName: typeof error.name === 'string' ? error.name : 'Error'
+        errorName: typeof error.name === 'string' ? error.name : 'Error',
+        sourceLocation: getSourceLocation(error)
       });
 
       if (abortController.signal.aborted || error.code === 'MODEL_TIMEOUT') {
