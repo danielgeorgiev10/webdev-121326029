@@ -149,14 +149,18 @@ test('modelClient reports unavailable provider and response parsing failures', a
 });
 
 test('modelClient reports a timeout when the request signal aborts', async () => {
-  await withModelConfig({ apiKey: 'test-api-key' }, async (_url, options) =>
-    new Promise((resolve, reject) => {
+  const controller = new AbortController();
+  await withModelConfig({ apiKey: 'test-api-key' }, async (_url, options) => {
+    const pendingRequest = new Promise((resolve, reject) => {
       options.signal.addEventListener('abort', () => {
         reject(new Error('aborted'));
       }, { once: true });
-    }), async () => {
+    });
+    controller.abort();
+    return pendingRequest;
+  }, async () => {
     await assert.rejects(
-      generateContent({ ...request, timeoutMs: 5 }),
+      generateContent({ ...request, signal: controller.signal, timeoutMs: 1000 }),
       (error) => error.code === 'MODEL_TIMEOUT'
     );
   });
