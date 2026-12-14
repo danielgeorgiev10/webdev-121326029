@@ -107,10 +107,27 @@ Request body: `group_id`, `meeting_at`, `location`.
 - Decision: Pause Step 4 and introduce an intermediate backend task to implement an authenticated endpoint that returns only groups owned by the current user.
 - Code changes: None. No code changes have been made during the blocker investigation.
 
+## 2026-12-12 · Exercise 3 Data Layer
+
+- Goal: Begin the Exercise 3 group feature by adding the group description schema change and repository operations.
+- Delegated: None; Copilot worked directly.
+- Checkpoints: Added `migrations/002_group_features.sql`, updated `src/data/schema.sql`, and started group operations in `src/data/groupRepo.js`.
+- Went wrong: This session ended before the complete feature or its checks were finished; implementation and verification continued in a later Copilot session.
+- Changed by hand: No manual follow-up was recorded for this session.
+
 ## 2026-12-12 · Exercise 3 Full Feature
 
 - Goal: Complete AC-1 through AC-10, add the three authenticated StudyGroups MCP tools, and implement the data-grounded Study Assistant.
+- Delegated: None; Copilot worked directly through individually approved implementation steps.
 - Checkpoints: Added group create/search/join and invitation workflows with database-backed tests; added responsive group, invitation and details screens; connected the project MCP tools to existing services and authorized them through `MCP_TOKEN`; implemented a server-side Gemini client with timeout, explicit failure messages, and fake-client tests; added meeting creation and meeting-list UI to group details; completed AC traceability.
 - Data handling: The model can only call read-only project tools. Its selected record IDs are checked against tool results, and displayed fields are allowlisted from those results. No real provider requests were made during tests.
 - Database: Applied the existing additive `002_group_features.sql` migration to the local database with explicit approval; no destructive database operations or new migrations.
 - Verification: `node checks/ex3.mjs` passed all 18 checks. No dependencies were installed and the agent created no commits.
+
+## 2026-12-13 · Exercise 4 evidence and readiness
+
+- Goal: Complete the remaining Exercise 4 readiness evidence and resolve the outstanding Exercise 2 acceptance-criteria check.
+- Delegated: None; Copilot worked directly. A disposable test account was used in the shared Render browser; credentials were entered there and were not copied into chat or logs.
+- Checkpoints: Completed the UI evidence and readiness notes; verified the keyboard-only Login → read-only Groups search → Sign Out flow. `node checks/ex2.mjs` passed 32/32. `node checks/ex4.mjs` passed 33/34; the remaining failure is the known local `.env` existence false positive.
+- Went wrong: No false claim about the Render deployment was found in the reviewed Copilot work. The reported live `/health` 200 and `/` 302 were confirmed by later checks. The Exercise 4 checker still treats an ignored local `.env` as committed; the file was left untouched.
+- Changed by hand: Added UI spacing/type tokens and visible focus styling, recorded the readiness and UI evidence, and moved the owned-groups supporting API requirement outside the acceptance-criteria section. No tests or check thresholds were weakened.
