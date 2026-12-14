@@ -9,6 +9,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: studygroups
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d studygroups"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
     steps:
       - uses: actions/checkout@v4
 
@@ -21,8 +35,13 @@ jobs:
 
       - name: Node tests
         if: hashFiles('package.json') != ''
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/studygroups
+          SESSION_SECRET: ci-test-session-secret
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/001_initial.sql
+          PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/002_group_features.sql
           npm test
 
       - name: Set up Python
@@ -68,6 +87,20 @@ jobs:
   # cannot find the code somebody looked at badly.
   coverage:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: studygroups
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d studygroups"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
     steps:
       - uses: actions/checkout@v4
 
@@ -79,8 +112,13 @@ jobs:
 
       - name: Node coverage
         if: hashFiles('package.json') != ''
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/studygroups
+          SESSION_SECRET: ci-test-session-secret
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/001_initial.sql
+          PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/002_group_features.sql
           # Your own script wins, if you have one: a project on Vitest or Jest is not wrong.
           if node -e "process.exit(require('./package.json').scripts?.coverage ? 0 : 1)"; then
             npm run coverage
