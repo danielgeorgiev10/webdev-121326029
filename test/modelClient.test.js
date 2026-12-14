@@ -149,12 +149,27 @@ test('modelClient reports unavailable provider and response parsing failures', a
   });
 });
 
+test('modelClient safely handles non-Error rejection values', async () => {
+  const nonStringCode = new Error('unexpected error code');
+  nonStringCode.code = 403;
+  for (const rejection of [null, undefined, nonStringCode]) {
+    await withModelConfig({ apiKey: 'test-api-key' }, async () => {
+      throw rejection;
+    }, async () => {
+      await assert.rejects(
+        generateContent(request),
+        (error) => error.code === 'MODEL_UNAVAILABLE'
+      );
+    });
+  }
+});
+
 test('modelClient reports a timeout when the request signal aborts', async () => {
   const controller = new AbortController();
   await withModelConfig({ apiKey: 'test-api-key' }, async (_url, options) => {
     const pendingRequest = new Promise((resolve, reject) => {
       options.signal.addEventListener('abort', () => {
-        reject(new Error('aborted'));
+        reject(new DOMException('aborted', 'AbortError'));
       }, { once: true });
     });
     controller.abort();

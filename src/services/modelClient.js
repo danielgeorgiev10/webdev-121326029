@@ -53,7 +53,7 @@ async function generateContent({
 
     return await response.json();
   } catch (error) {
-    if (error.code?.startsWith('MODEL_')) {
+    if (error && typeof error.code === 'string' && error.code.startsWith('MODEL_')) {
       throw error;
     }
     if (requestSignal.aborted) {
