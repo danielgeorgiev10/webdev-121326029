@@ -19,7 +19,7 @@ function createService({
   });
 }
 
-test('Study Assistant uses a fake model client, an authorized MCP tool, and only verified records', async () => {
+test('Study Assistant uses minimal Gemini thinking and only verified records from authorized MCP tools', async () => {
   const toolCalls = [];
   const modelCalls = [];
   const verifiedGroup = {
@@ -74,6 +74,9 @@ test('Study Assistant uses a fake model client, an authorized MCP tool, and only
 
   assert.deepStrictEqual(toolCalls, [{ course: 'Algorithms' }]);
   assert.strictEqual(modelCalls.length, 2);
+  assert.ok(modelCalls.every((request) =>
+    request.generationConfig.thinkingConfig?.thinkingLevel === 'MINIMAL'
+  ));
   assert.ok(modelCalls[1].contents.some((content) =>
     content.parts?.some((part) => part.functionResponse?.name === 'search_open_groups')
   ));
