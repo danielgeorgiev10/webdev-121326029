@@ -101,6 +101,34 @@ The request and response lifecycle for creating a study meeting spans the Expres
 ### Layer Separation Note
 While the backend strictly separates transport routing (`src/routes/meetings.js`), business logic (`src/services/meetingService.js`), and database access (`src/data/meetingRepo.js`), the frontend implementation in `public/js/meetings.js` combines UI/state/DOM manipulation logic and direct `fetch()` REST API requests into a single file, with no separate frontend API module. This coupling is currently retained because the application frontend is lightweight and scope-limited; introducing a separate frontend API abstraction for this single page would add unnecessary files and complexity without sufficient benefit at this stage.
 
+### Screen Rendering Decisions
+Express serves static HTML shells; the browser renders the pages and JavaScript inserts API results. The table covers every screen named in the UI section, including screens that are not implemented.
+
+| Screen | Where it renders | Why | While data travels |
+| --- | --- | --- | --- |
+| Login | Browser (`public/login.html` and `public/js/login.js`) | The form needs no account data to appear, so a visitor can start immediately. | The form is visible immediately. Submitting sends `POST /api/auth/login`; an error appears inline, while success redirects to Upcoming Meetings. There is no submit-loading indicator. |
+| Registration | Not implemented | No registration page or route exists, so there is no rendering choice yet. | No registration screen or loading state is available. |
+| Groups list with search and filtering | Browser (`public/groups.html` and `public/js/groups.js`) | Search results update through `fetch()` without rendering the list on the server. | “Loading open groups...” appears before results; the browser then shows group cards, an empty state, or an error. |
+| Create group | Browser, as a form on `public/groups.html` | Creating a group is part of the same task as finding groups, so it shares that page rather than adding a separate route. | The button changes to “Creating...” and is disabled. Success navigates to Group Details; failure appears inline. |
+| Edit group | Not implemented | There is no edit-group screen or route. | No edit screen or loading state is available. |
+| Group details with members and upcoming meetings | Browser (`public/group-details.html` and `public/js/group-details.js`) | Group details and meetings arrive from separate API requests and can be displayed as each request completes. | The page shows “Loading group details...” and “Loading this group's meetings...” before replacing each with its result, empty state, or error. |
+| My Groups | Browser (`public/my-groups.html` and `public/js/my-groups.js`) | Membership data is specific to the signed-in student and is fetched after the HTML arrives. | “Loading your groups...” appears before the cards, empty state, or error. |
+| My Invitations | Browser (`public/invitations.html` and `public/js/invitations.js`) | Invitations are private to the signed-in student and are fetched after the HTML arrives. | “Loading invitations...” appears before invitation cards, an empty state, or an error. |
+| Upcoming Meetings | Browser (`public/meetings.html` and `public/js/meetings.js`) | The meeting list and owned-group selector are fetched after the page arrives and can refresh without a full-page render. | “Loading upcoming meetings...” and “Loading your groups...” appear before the meeting list and selector are populated. |
+| Create and edit meeting | Create is a browser form on Upcoming Meetings and Group Details; edit is not implemented. | Creating is kept next to the relevant group/list context. No edit-meeting screen or route exists. | The create button changes to “Scheduling...”; success is announced and the meeting list refreshes. Errors appear in the form. There is no edit loading state. |
+| Study Assistant | Browser (`public/assistant.html` and `public/js/assistant.js`) | The question form is useful immediately; the request only starts after the student asks a question. | On submit, the status says “Checking your groups and meetings...” and the button says “Thinking...”; the browser then shows the answer and verified records or an error. |
+
+How I checked: inspected the listed HTML and JavaScript files, measured the live Login request waterfall, and used a signed-in browser session to inspect the existing screens. The four Groups states are captured in `docs/UI.md`; its error state uses a controlled browser-side 503. The registration and edit screens are absent, and states on other pages were not exhaustively audited. See `READINESS.md` for the remaining gaps.
+
+## Supporting API Requirement: Owned Groups
+
+To support meeting creation, the application requires an endpoint to retrieve groups owned by the authenticated student.
+- **Endpoint**: `GET /api/groups/owned`
+- **Authentication**: Required. Unauthenticated requests must return `401 Unauthorized`.
+- **Behavior**: Returns a JSON array of study groups where the `owner_id` matches the authenticated user ID.
+- **Response fields**: `id`, `name`, `course_id`.
+- **Empty state**: Returns an empty array `[]` with status `200 OK` if the user owns no groups.
+
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
@@ -135,14 +163,6 @@ While the backend strictly separates transport routing (`src/routes/meetings.js`
 - [AC-13] When a seeded upcoming meeting is deleted from the database and the student reloads the upcoming meetings page, that meeting no longer appears in the list.
 
 ### Slice 2: Create a study meeting
-
-#### Supporting API Requirement: Owned Groups
-To support meeting creation, the application requires an endpoint to retrieve groups owned by the authenticated student.
-- **Endpoint**: `GET /api/groups/owned`
-- **Authentication**: Required. Unauthenticated requests must return `401 Unauthorized`.
-- **Behavior**: Returns a JSON array of study groups where the `owner_id` matches the authenticated user ID.
-- **Response fields**: `id`, `name`, `course_id`.
-- **Empty state**: Returns an empty array `[]` with status `200 OK` if the user owns no groups.
 
 - [AC-14] A group owner can create a meeting for a group they own by providing a future date and time and a physical location.
 
