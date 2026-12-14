@@ -63,6 +63,15 @@ test('search_open_groups requires at least one non-empty search field', async ()
   assert.deepStrictEqual(calls, []);
 });
 
+test('search_open_groups rejects non-string search fields before authorization', async () => {
+  const { calls, handlers } = createHarness();
+  await assert.rejects(
+    handlers.search_open_groups({ course: 42, name: '' }),
+    /course and name must be strings/i
+  );
+  assert.deepStrictEqual(calls, []);
+});
+
 test('list_my_groups authorizes the caller and delegates to groupService', async () => {
   const { calls, handlers } = createHarness();
   const result = await handlers.list_my_groups();
