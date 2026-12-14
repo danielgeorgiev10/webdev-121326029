@@ -48,6 +48,13 @@ function createProjectToolHandlers({ authService, groupService, meetingService, 
 
   return {
     search_open_groups: async ({ course, name } = {}) => {
+      if (
+        (course !== undefined && typeof course !== 'string')
+        || (name !== undefined && typeof name !== 'string')
+      ) {
+        throw new Error('Course and name must be strings.');
+      }
+
       if ((!course || course.trim() === '') && (!name || name.trim() === '')) {
         throw new Error('Provide at least one of course or name.');
       }
