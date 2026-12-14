@@ -239,6 +239,28 @@ test('Study Assistant aborts a slow model call and returns a timeout fallback', 
   );
 });
 
+test('Study Assistant allows up to 60 seconds overall for Gemini calls', async () => {
+  let providerTimeoutMs;
+  const service = createService({
+    handlers: {},
+    modelClient: {
+      generateContent: async ({ timeoutMs }) => {
+        providerTimeoutMs = timeoutMs;
+        return {
+          candidates: [{
+            content: {
+              parts: [{ text: JSON.stringify({ record_ids: [] }) }]
+            }
+          }]
+        };
+      }
+    }
+  });
+
+  await service.answerQuestion('session-1', 'Find groups');
+  assert.strictEqual(providerTimeoutMs, 59000);
+});
+
 test('Study Assistant validates empty and oversized questions before calling the model', async () => {
   let modelCalled = false;
   const service = createService({

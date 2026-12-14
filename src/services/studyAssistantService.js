@@ -41,7 +41,7 @@ function createStudyAssistantService({
   modelClient,
   toolDefinitions,
   createToolHandlers,
-  timeoutMs = 20000,
+  timeoutMs = 60000,
   logger = console.error
 }) {
   async function answerQuestion(sessionId, question) {
