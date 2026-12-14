@@ -72,7 +72,7 @@ test('modelClient requests the default model and returns the provider JSON', asy
     assert.strictEqual(await generateContent(request), providerResponse);
   });
 
-  assert.match(requestUrl, /models\/gemini-2\.5-flash:generateContent$/);
+  assert.match(requestUrl, /models\/gemini-3-flash-preview:generateContent$/);
   assert.strictEqual(requestOptions.method, 'POST');
   assert.strictEqual(requestOptions.headers['x-goog-api-key'], 'test-api-key');
   assert.deepStrictEqual(JSON.parse(requestOptions.body), {

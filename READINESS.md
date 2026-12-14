@@ -17,7 +17,7 @@
 | `NODE_ENV` | No; controls the secure-cookie flag. | Set to `production` by the deployment runtime; use `development` locally. |
 | `MCP_TOKEN` | Optional for HTTP; project MCP tools need a valid signed-in session token. | A valid session ID from the app; do not commit it. |
 | `GEMINI_API_KEY` | No; the regular group and meeting pages remain available without it. | Google AI Studio; store it only in the hosting provider's secret settings. |
-| `MODEL_NAME` | No; defaults to `gemini-2.5-flash`. | Optional Google model identifier; set it only when intentionally changing the configured model. |
+| `MODEL_NAME` | No; defaults to `gemini-3-flash-preview`, as specified in `SPEC.md`. | Optional Google model identifier; set it only when intentionally changing the configured model. |
 
 How I checked: compared `.env.example` with environment reads in `src/config.js`, `src/server.js`, `src/data/db.js`, `src/routes/auth.js`, `src/services/modelClient.js`, and `mcp-server/server.js`. Ran `npm start` with a harmless placeholder `DATABASE_URL` and an empty `SESSION_SECRET`; startup stopped with `missing SESSION_SECRET: see .env.example`. A local `.env` exists for another exercise; `git ls-files -- .env` is empty and `.gitignore` excludes it. I did not read or modify it.
 
@@ -79,8 +79,8 @@ How I checked: loaded the live Login page in the browser and read its Navigation
    How I checked: searched the source for `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, inspected `src/routes/auth.js`, `src/app.js`, and the seven existing `public/*.html` files.
 3. **The UI audit is partial.** Groups states and Assistant thinking/failure are documented, but create/join/meeting actions were not submitted, and the Assistant failure was simulated in the browser rather than produced by Gemini. The keyboard-only Login → read-only Groups search → Sign Out flow was verified.  
    How I checked: reviewed `docs/UI.md` and the saved screenshots; used the keyboard on the live Render app for login, a course filter that returned one group, and sign-out. No data-changing form was submitted.
-4. **The model release and cost are not confirmed.** `SPEC.md` names Gemini 3 Flash Preview, while the implementation defaults to `gemini-2.5-flash`. No successful provider response or token usage was measured, so per-request cost is unknown. One earlier attempt to intercept an Assistant request remained pending; I navigated away and cannot verify whether that request reached the backend or Gemini. No further real model request was made; later screenshots used a browser-local `fetch` stub.  
-   How I checked: compared `SPEC.md` with `src/services/modelClient.js`; the initial Assistant page remained on “Thinking...”, and the later browser-local stub displayed a delayed 503 without making a network request.
+4. **Live Gemini availability and cost need verification after the model update.** `SPEC.md` names Gemini 3 Flash Preview, now configured as the default. The live endpoint previously returned HTTP 404 from the Gemini provider while configured with the older default; a successful response and token usage have not yet been measured.
+   How I checked: inspected the sanitized Render diagnostic (`MODEL_PROVIDER_ERROR`, HTTP 404), compared the configured default with the specification, and checked Google's current model/deprecation documentation. No additional real model request was made during this review.
 5. **The Exercise 4 no-`.env` self-check gives a false failure for an ignored local file.** The current `.env` is not committed or tracked, but the check fails because it tests file existence instead of Git tracking.  
    How I checked: inspected `checks/ex4.mjs` and compared its `read('.env') === null` condition with `git ls-files -- .env` and `git check-ignore -v -- .env`. The local file was left untouched.
 
