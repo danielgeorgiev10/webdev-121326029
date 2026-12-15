@@ -2,12 +2,15 @@ const FALLBACK_MESSAGE = 'The Study Assistant is temporarily unavailable. Please
 const MAX_TOOL_ROUNDS = 4;
 const MAX_SELECTED_RECORDS = 20;
 
-function assistantError(status, message, code, httpStatus) {
+function assistantError(status, message, code, httpStatus, providerReason) {
   const error = new Error(message);
   error.status = status;
   error.code = code;
   if (Number.isInteger(httpStatus)) {
     error.httpStatus = httpStatus;
+  }
+  if (typeof providerReason === 'string') {
+    error.providerReason = providerReason;
   }
   return error;
 }
@@ -274,7 +277,13 @@ function createStudyAssistantService({
       } else if (error.status) {
         serviceError = error;
       } else {
-        serviceError = assistantError(503, FALLBACK_MESSAGE, code, error.httpStatus);
+        serviceError = assistantError(
+          503,
+          FALLBACK_MESSAGE,
+          code,
+          error.httpStatus,
+          error.providerReason
+        );
       }
     }
 

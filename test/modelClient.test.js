@@ -114,12 +114,19 @@ test('modelClient converts provider rate-limit and HTTP failures into model erro
 
   await withModelConfig({ apiKey: 'test-api-key' }, async () => ({
     status: 502,
-    ok: false
+    ok: false,
+    json: async () => ({
+      error: {
+        status: 'INVALID_ARGUMENT',
+        message: 'Invalid JSON payload received. Unknown name "unsupportedField"'
+      }
+    })
   }), async () => {
     await assert.rejects(
       generateContent(request),
       (error) => error.code === 'MODEL_PROVIDER_ERROR'
         && error.httpStatus === 502
+        && error.providerReason === 'UNKNOWN_FIELD:unsupportedField'
         && /HTTP 502/.test(error.message)
     );
   });

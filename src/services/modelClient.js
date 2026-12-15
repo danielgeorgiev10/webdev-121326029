@@ -1,10 +1,27 @@
-function modelError(code, message, httpStatus) {
+function modelError(code, message, httpStatus, providerReason) {
   const error = new Error(message);
   error.code = code;
   if (httpStatus !== undefined) {
     error.httpStatus = httpStatus;
   }
+  if (providerReason !== undefined) {
+    error.providerReason = providerReason;
+  }
   return error;
+}
+
+function getProviderReason(errorBody) {
+  const providerStatus = errorBody?.error?.status;
+  const providerMessage = errorBody?.error?.message;
+  if (typeof providerMessage === 'string') {
+    const unknownField = providerMessage.match(/Unknown name ["']([A-Za-z][A-Za-z0-9_.-]*)["']/i);
+    if (unknownField) {
+      return `UNKNOWN_FIELD:${unknownField[1]}`;
+    }
+  }
+  return typeof providerStatus === 'string' && /^[A-Z0-9_]+$/.test(providerStatus)
+    ? providerStatus
+    : undefined;
 }
 
 async function generateContent({
@@ -44,10 +61,19 @@ async function generateContent({
       throw modelError('MODEL_RATE_LIMITED', 'Gemini rate limit reached.', response.status);
     }
     if (!response.ok) {
+      let providerReason;
+      if (typeof response.json === 'function') {
+        try {
+          providerReason = getProviderReason(await response.json());
+        } catch {
+          providerReason = undefined;
+        }
+      }
       throw modelError(
         'MODEL_PROVIDER_ERROR',
         `Gemini returned HTTP ${response.status}.`,
-        response.status
+        response.status,
+        providerReason
       );
     }
 
