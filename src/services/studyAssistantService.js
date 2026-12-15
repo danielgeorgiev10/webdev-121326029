@@ -37,6 +37,12 @@ function getSourceLocation(error) {
   return stack.match(/(?:src[\\/][\w./\\-]+:\d+:\d+)/)?.[0];
 }
 
+function getSafeErrorCode(error) {
+  return typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
+    ? error.code
+    : 'UNCLASSIFIED';
+}
+
 function createStudyAssistantService({
   modelClient,
   toolDefinitions,
@@ -53,7 +59,11 @@ function createStudyAssistantService({
     }
 
     const abortController = new AbortController();
-    const deadline = setTimeout(() => abortController.abort(), timeoutMs);
+    let serviceTimeoutTriggered = false;
+    const deadline = setTimeout(() => {
+      serviceTimeoutTriggered = true;
+      abortController.abort();
+    }, timeoutMs);
     let answerResult;
     let serviceError;
     let phase = 'tool_setup';
@@ -85,22 +95,44 @@ function createStudyAssistantService({
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
         phase = 'model_request';
-        const response = await modelClient.generateContent({
-          contents,
-          tools: [{ functionDeclarations: allowedTools }],
-          toolConfig: {
-            functionCallingConfig: {
-              mode: round === 0 ? 'ANY' : 'AUTO',
-              allowedFunctionNames
-            }
-          },
-          generationConfig: {
-            temperature: 0,
-            thinkingConfig: { thinkingLevel: 'MINIMAL' }
-          },
-          signal: abortController.signal,
-          timeoutMs: Math.max(1, timeoutMs - 1000)
+        const requestTimeoutMs = Math.max(1, timeoutMs - 1000);
+        const requestStartedAt = Date.now();
+        logger('[Study Assistant] Gemini request started', {
+          round: round + 1,
+          timeoutMs: requestTimeoutMs
         });
+        let response;
+        try {
+          response = await modelClient.generateContent({
+            contents,
+            tools: [{ functionDeclarations: allowedTools }],
+            toolConfig: {
+              functionCallingConfig: {
+                mode: round === 0 ? 'ANY' : 'AUTO',
+                allowedFunctionNames
+              }
+            },
+            generationConfig: {
+              temperature: 0,
+              thinkingConfig: { thinkingLevel: 'MINIMAL' }
+            },
+            signal: abortController.signal,
+            timeoutMs: requestTimeoutMs
+          });
+          logger('[Study Assistant] Gemini request completed', {
+            round: round + 1,
+            durationMs: Date.now() - requestStartedAt,
+            outcome: 'success'
+          });
+        } catch (error) {
+          logger('[Study Assistant] Gemini request completed', {
+            round: round + 1,
+            durationMs: Date.now() - requestStartedAt,
+            outcome: 'failure',
+            code: getSafeErrorCode(error)
+          });
+          throw error;
+        }
 
         phase = 'model_response';
         const candidate = response?.candidates?.[0]?.content;
@@ -147,16 +179,37 @@ function createStudyAssistantService({
 
         const functionResponses = [];
         phase = 'tool_execution';
-        for (const call of functionCalls) {
+        for (const [toolIndex, call] of functionCalls.entries()) {
           if (!allowedFunctionNames.includes(call.name)
             || typeof toolHandlers[call.name] !== 'function') {
             throw new Error('The model requested a tool that is not available.');
           }
 
           let result;
+          const toolStartedAt = Date.now();
+          logger('[Study Assistant] tool execution started', {
+            round: round + 1,
+            toolIndex: toolIndex + 1,
+            toolName: call.name
+          });
           try {
             result = await toolHandlers[call.name](call.args || {});
+            logger('[Study Assistant] tool execution completed', {
+              round: round + 1,
+              toolIndex: toolIndex + 1,
+              toolName: call.name,
+              durationMs: Date.now() - toolStartedAt,
+              outcome: 'success'
+            });
           } catch (error) {
+            logger('[Study Assistant] tool execution completed', {
+              round: round + 1,
+              toolIndex: toolIndex + 1,
+              toolName: call.name,
+              durationMs: Date.now() - toolStartedAt,
+              outcome: 'failure',
+              code: getSafeErrorCode(error)
+            });
             result = { error: error.message || 'The requested data could not be loaded.' };
           }
 
@@ -185,12 +238,15 @@ function createStudyAssistantService({
         throw new Error('The model exceeded the tool-call limit.');
       }
     } catch (error) {
-      const code = typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
-        ? error.code
-        : 'UNCLASSIFIED';
+      const code = getSafeErrorCode(error);
       logger('[Study Assistant] request failed', {
         code,
         phase,
+        terminationReason: serviceTimeoutTriggered
+          ? 'SERVICE_TIMEOUT'
+          : code === 'MODEL_TIMEOUT'
+            ? 'GEMINI_REQUEST_TIMEOUT'
+            : code,
         httpStatus: Number.isInteger(error.httpStatus) ? error.httpStatus : undefined,
         errorName: typeof error.name === 'string' ? error.name : 'Error',
         sourceLocation: getSourceLocation(error)

@@ -98,6 +98,57 @@ test('Study Assistant uses minimal Gemini thinking and only verified records fro
   assert.doesNotMatch(JSON.stringify(result), /private-owner-id/);
 });
 
+test('Study Assistant logs Gemini and tool durations with round numbers without request data', async () => {
+  const logged = [];
+  const service = createService({
+    handlers: {
+      search_open_groups: async () => [{ id: 'group-1' }]
+    },
+    logger: (...args) => logged.push(args),
+    modelClient: {
+      generateContent: async (request) => {
+        if (request.toolConfig.functionCallingConfig.mode === 'ANY') {
+          return {
+            candidates: [{
+              content: {
+                parts: [{ functionCall: { name: 'search_open_groups' } }]
+              }
+            }]
+          };
+        }
+        return {
+          candidates: [{
+            content: {
+              parts: [{ text: JSON.stringify({ record_ids: ['group-1'] }) }]
+            }
+          }]
+        };
+      }
+    }
+  });
+
+  await service.answerQuestion('session-1', 'private question text');
+
+  const messages = logged.map(([message]) => message);
+  assert.deepStrictEqual(messages, [
+    '[Study Assistant] Gemini request started',
+    '[Study Assistant] Gemini request completed',
+    '[Study Assistant] tool execution started',
+    '[Study Assistant] tool execution completed',
+    '[Study Assistant] Gemini request started',
+    '[Study Assistant] Gemini request completed'
+  ]);
+  assert.deepStrictEqual(logged.map(([, details]) => details.round), [1, 1, 1, 1, 2, 2]);
+  assert.strictEqual(logged[0][1].timeoutMs, 59000);
+  assert.strictEqual(logged[1][1].outcome, 'success');
+  assert.strictEqual(logged[3][1].outcome, 'success');
+  assert.strictEqual(logged[2][1].toolIndex, 1);
+  assert.strictEqual(logged[2][1].toolName, 'search_open_groups');
+  assert.ok(Number.isInteger(logged[1][1].durationMs) && logged[1][1].durationMs >= 0);
+  assert.ok(Number.isInteger(logged[3][1].durationMs) && logged[3][1].durationMs >= 0);
+  assert.doesNotMatch(JSON.stringify(logged), /private question text|group-1/);
+});
+
 test('Study Assistant rejects model-selected IDs not present in tool results', async () => {
   const service = createService({
     handlers: {
@@ -175,16 +226,17 @@ test('Study Assistant logs provider status without logging prompt or provider me
     service.answerQuestion('session-1', 'private question text'),
     (error) => error.status === 503
   );
-  assert.deepStrictEqual(logged, [[
+  assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',
     {
       code: 'MODEL_PROVIDER_ERROR',
       phase: 'model_request',
+      terminationReason: 'MODEL_PROVIDER_ERROR',
       httpStatus: 403,
       errorName: 'Error',
       sourceLocation: undefined
     }
-  ]]);
+  ]);
   assert.doesNotMatch(JSON.stringify(logged), /private question text|sensitive provider response/);
 });
 
@@ -209,22 +261,25 @@ test('Study Assistant sanitizes malformed diagnostic metadata', async () => {
     service.answerQuestion('session-1', 'private question'),
     (error) => error.status === 503
   );
-  assert.deepStrictEqual(logged, [[
+  assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',
     {
       code: 'UNCLASSIFIED',
       phase: 'model_request',
+      terminationReason: 'UNCLASSIFIED',
       httpStatus: undefined,
       errorName: 'Error',
       sourceLocation: undefined
     }
-  ]]);
+  ]);
 });
 
 test('Study Assistant aborts a slow model call and returns a timeout fallback', async () => {
+  const logged = [];
   const service = createService({
     handlers: {},
     timeoutMs: 10,
+    logger: (...args) => logged.push(args),
     modelClient: {
       generateContent: ({ signal }) => new Promise((resolve, reject) => {
         signal.addEventListener('abort', () => {
@@ -240,6 +295,30 @@ test('Study Assistant aborts a slow model call and returns a timeout fallback', 
     service.answerQuestion('session-1', 'Find open groups'),
     (error) => error.status === 503 && /timed out/i.test(error.message)
   );
+  assert.strictEqual(logged.at(-1)[1].terminationReason, 'SERVICE_TIMEOUT');
+  assert.strictEqual(logged.at(-2)[1].code, 'UNCLASSIFIED');
+});
+
+test('Study Assistant distinguishes a Gemini request timeout from the service timeout', async () => {
+  const logged = [];
+  const service = createService({
+    handlers: {},
+    logger: (...args) => logged.push(args),
+    modelClient: {
+      generateContent: async () => {
+        const error = new Error('provider timeout');
+        error.code = 'MODEL_TIMEOUT';
+        throw error;
+      }
+    }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'Find open groups'),
+    (error) => error.status === 503 && /timed out/i.test(error.message)
+  );
+  assert.strictEqual(logged.at(-1)[1].terminationReason, 'GEMINI_REQUEST_TIMEOUT');
+  assert.strictEqual(logged.at(-2)[1].code, 'MODEL_TIMEOUT');
 });
 
 test('Study Assistant allows up to 60 seconds overall for Gemini calls', async () => {
