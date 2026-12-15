@@ -7,7 +7,8 @@ function assistantError(
   code,
   httpStatus,
   providerReason,
-  round
+  round,
+  phase
 ) {
   const error = new Error(message);
   error.status = status;
@@ -20,6 +21,9 @@ function assistantError(
   }
   if (Number.isInteger(round)) {
     error.round = round;
+  }
+  if (typeof phase === 'string') {
+    error.phase = phase;
   }
   return error;
 }
@@ -303,7 +307,8 @@ function createStudyAssistantService({
           code,
           error.httpStatus,
           error.providerReason,
-          error.round
+          error.round,
+          phase
         );
       }
     }

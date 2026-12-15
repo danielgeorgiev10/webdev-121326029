@@ -226,6 +226,7 @@ test('Study Assistant logs provider status without logging prompt or provider me
       && error.httpStatus === 403
       && error.providerReason === 'PERMISSION_DENIED'
       && error.round === 1
+      && error.phase === 'model_request'
   );
   assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',
