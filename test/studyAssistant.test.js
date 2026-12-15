@@ -75,15 +75,11 @@ test('Study Assistant uses the default minimal thinking and only verified record
   assert.deepStrictEqual(toolCalls, [{ course: 'Algorithms' }]);
   assert.strictEqual(modelCalls.length, 2);
   assert.strictEqual(modelCalls[0].toolConfig.functionCallingConfig.mode, 'VALIDATED');
-  assert.strictEqual(modelCalls[1].toolConfig.functionCallingConfig.mode, 'AUTO');
+  assert.strictEqual(modelCalls[1].toolConfig, undefined);
   assert.ok(modelCalls.every((request) => request.generationConfig === undefined));
-  assert.ok(modelCalls[1].contents.some((content) =>
-    content.parts?.some((part) => part.functionResponse?.name === 'search_open_groups')
-  ));
-  const toolResponse = modelCalls[1].contents
-    .flatMap((content) => content.parts || [])
-    .find((part) => part.functionResponse)?.functionResponse.response.result;
-  assert.strictEqual(toolResponse[0].owner_id, undefined);
+  const selectionPrompt = modelCalls[1].contents[0].parts[0].text;
+  assert.match(selectionPrompt, /"id":"group-1"/);
+  assert.doesNotMatch(selectionPrompt, /functionResponse|owner_id|private-owner-id/);
   assert.deepStrictEqual(result.items, [{
     id: 'group-1',
     type: 'group',
@@ -107,7 +103,7 @@ test('Study Assistant logs Gemini and tool durations with round numbers without 
     logger: (...args) => logged.push(args),
     modelClient: {
       generateContent: async (request) => {
-        if (request.toolConfig.functionCallingConfig.mode === 'VALIDATED') {
+        if (request.toolConfig?.functionCallingConfig.mode === 'VALIDATED') {
           return {
             candidates: [{
               content: {
@@ -156,7 +152,7 @@ test('Study Assistant rejects model-selected IDs not present in tool results', a
     },
     modelClient: {
       generateContent: async (request) => {
-        if (request.toolConfig.functionCallingConfig.mode === 'VALIDATED') {
+        if (request.toolConfig?.functionCallingConfig.mode === 'VALIDATED') {
           return {
             candidates: [{
               content: {
@@ -230,8 +226,6 @@ test('Study Assistant logs provider status without logging prompt or provider me
       && error.httpStatus === 403
       && error.providerReason === 'PERMISSION_DENIED'
       && error.round === 1
-      && error.thoughtSignaturePresent === undefined
-      && error.functionCallHasThoughtSignature === undefined
   );
   assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',
@@ -332,45 +326,6 @@ test('Study Assistant distinguishes a Gemini request timeout from the service ti
   );
   assert.strictEqual(logged.at(-1)[1].terminationReason, 'GEMINI_REQUEST_TIMEOUT');
   assert.strictEqual(logged.at(-2)[1].code, 'MODEL_TIMEOUT');
-});
-
-test('Study Assistant reports whether the tool-call round preserved a thought signature', async () => {
-  let modelCalls = 0;
-  const service = createService({
-    handlers: {
-      search_open_groups: async () => [{ id: 'group-1' }]
-    },
-    modelClient: {
-      generateContent: async () => {
-        modelCalls += 1;
-        if (modelCalls === 1) {
-          return {
-            candidates: [{
-              content: {
-                parts: [{
-                  functionCall: { name: 'search_open_groups' },
-                  thoughtSignature: 'safe-signature-marker'
-                }]
-              }
-            }]
-          };
-        }
-        const error = new Error('provider rejected tool history');
-        error.code = 'MODEL_PROVIDER_ERROR';
-        error.httpStatus = 400;
-        error.providerReason = 'INVALID_ARGUMENT';
-        throw error;
-      }
-    }
-  });
-
-  await assert.rejects(
-    service.answerQuestion('session-1', 'Find open groups'),
-    (error) => error.status === 503
-      && error.round === 2
-      && error.thoughtSignaturePresent === true
-      && error.functionCallHasThoughtSignature === true
-  );
 });
 
 test('Study Assistant allows up to 60 seconds overall for Gemini calls', async () => {
@@ -625,7 +580,7 @@ test('Study Assistant fills missing group display fields with null', async () =>
   });
 });
 
-test('Study Assistant handles tool errors and non-array tool results', async () => {
+test('Study Assistant handles tool errors and non-array tool results without sending tool history', async () => {
   let modelCalls = 0;
   let handlerCalls = 0;
   let finalRequest;
@@ -668,17 +623,13 @@ test('Study Assistant handles tool errors and non-array tool results', async () 
   assert.deepStrictEqual(result.items, []);
   assert.strictEqual(handlerCalls, 2);
   assert.match(result.answer, /could not find/i);
-  const toolResults = finalRequest.contents
-    .flatMap((content) => content.parts || [])
-    .filter((part) => part.functionResponse)
-    .map((part) => part.functionResponse.response.result);
-  assert.deepStrictEqual(toolResults, [
-    { error: 'tool unavailable' },
-    { error: 'The requested data could not be loaded.' }
-  ]);
+  assert.strictEqual(finalRequest.toolConfig, undefined);
+  assert.ok(finalRequest.contents[0].parts[0].text.includes('Available records: []'));
+  assert.doesNotMatch(JSON.stringify(finalRequest.contents), /functionResponse/);
 });
 
-test('Study Assistant returns a fallback when a tool loop exceeds its limit', async () => {
+test('Study Assistant completes a clean selection request after tool execution', async () => {
+  let modelCalls = 0;
   const service = createService({
     handlers: { search_open_groups: async () => [] },
     modelClient: {
@@ -686,17 +637,18 @@ test('Study Assistant returns a fallback when a tool loop exceeds its limit', as
         candidates: [{
           content: {
             role: 'model',
-            parts: [{ functionCall: { name: 'search_open_groups' } }]
+            parts: modelCalls++ === 0
+              ? [{ functionCall: { name: 'search_open_groups' } }]
+              : [{ text: JSON.stringify({ record_ids: [] }) }]
           }
         }]
       })
     }
   });
 
-  await assert.rejects(
-    service.answerQuestion('session-1', 'Keep searching'),
-    (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
-  );
+  const result = await service.answerQuestion('session-1', 'Find open groups');
+  assert.deepStrictEqual(result.items, []);
+  assert.strictEqual(modelCalls, 2);
 });
 
 test('Study Assistant maps provider timeout and rate-limit errors to service errors', async () => {

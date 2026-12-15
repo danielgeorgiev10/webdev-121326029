@@ -1,5 +1,4 @@
 const FALLBACK_MESSAGE = 'The Study Assistant is temporarily unavailable. Please use the Groups and Upcoming Meetings pages.';
-const MAX_TOOL_ROUNDS = 4;
 const MAX_SELECTED_RECORDS = 20;
 
 function assistantError(
@@ -8,9 +7,7 @@ function assistantError(
   code,
   httpStatus,
   providerReason,
-  round,
-  thoughtSignaturePresent,
-  functionCallHasThoughtSignature
+  round
 ) {
   const error = new Error(message);
   error.status = status;
@@ -23,12 +20,6 @@ function assistantError(
   }
   if (Number.isInteger(round)) {
     error.round = round;
-  }
-  if (typeof thoughtSignaturePresent === 'boolean') {
-    error.thoughtSignaturePresent = thoughtSignaturePresent;
-  }
-  if (typeof functionCallHasThoughtSignature === 'boolean') {
-    error.functionCallHasThoughtSignature = functionCallHasThoughtSignature;
   }
   return error;
 }
@@ -68,6 +59,37 @@ function getSafeErrorCode(error) {
     : 'UNCLASSIFIED';
 }
 
+function parseSelectedItems(text, recordsById) {
+  let selection;
+  try {
+    selection = JSON.parse(text);
+  } catch {
+    throw new Error('The model returned an invalid record selection.');
+  }
+
+  if (!selection || typeof selection !== 'object' || Array.isArray(selection)
+    || !Array.isArray(selection.record_ids)
+    || selection.record_ids.length > MAX_SELECTED_RECORDS
+    || selection.record_ids.some((id) => typeof id !== 'string')) {
+    throw new Error('The model returned an invalid record selection.');
+  }
+  if (selection.record_ids.some((id) => !recordsById.has(id))) {
+    throw new Error('The model selected a record that was not returned by an authorized tool.');
+  }
+
+  return [...new Set(selection.record_ids)].map((id) => recordsById.get(id));
+}
+
+function createAnswer(items) {
+  const groupCount = items.filter((item) => item.type === 'group').length;
+  const meetingCount = items.filter((item) => item.type === 'meeting').length;
+  const answer = items.length
+    ? `I found ${groupCount} study group(s) and ${meetingCount} upcoming meeting(s) relevant to your question.`
+    : 'I could not find a relevant study group or upcoming meeting in the available data.';
+
+  return { answer, items };
+}
+
 function createStudyAssistantService({
   modelClient,
   toolDefinitions,
@@ -93,8 +115,6 @@ function createStudyAssistantService({
     let serviceError;
     let phase = 'tool_setup';
     let currentRound;
-    let thoughtSignaturePresent;
-    let functionCallHasThoughtSignature;
 
     try {
       const toolHandlers = createToolHandlers(sessionId);
@@ -112,108 +132,70 @@ function createStudyAssistantService({
           )
         }
       }));
-      const contents = [{
+      const toolSelectionContents = [{
         role: 'user',
         parts: [{
-          text: `Answer this student's question only by selecting relevant records returned by the available tools. Call one or more tools first. Never invent record IDs. The final response must be JSON with a record_ids array containing only IDs from tool results; do not include explanatory facts in the JSON. Question: ${question.trim()}`
+          text: `Call one or more available tools to find records relevant to this student's question. Never invent record IDs. Question: ${question.trim()}`
         }]
       }];
       const recordsById = new Map();
       const allowedFunctionNames = toolDefinitions.map((tool) => tool.name);
 
-      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-        currentRound = round + 1;
+      async function requestModel(round, request) {
+        currentRound = round;
         phase = 'model_request';
         const requestTimeoutMs = Math.max(1, timeoutMs - 1000);
         const requestStartedAt = Date.now();
         logger('[Study Assistant] Gemini request started', {
-          round: round + 1,
+          round,
           timeoutMs: requestTimeoutMs
         });
-        let response;
         try {
-          response = await modelClient.generateContent({
-            contents,
-            tools: [{ functionDeclarations: allowedTools }],
-            toolConfig: {
-              functionCallingConfig: {
-                mode: round === 0 ? 'VALIDATED' : 'AUTO',
-                allowedFunctionNames
-              }
-            },
+          const response = await modelClient.generateContent({
+            ...request,
             signal: abortController.signal,
             timeoutMs: requestTimeoutMs
           });
           logger('[Study Assistant] Gemini request completed', {
-            round: round + 1,
+            round,
             durationMs: Date.now() - requestStartedAt,
             outcome: 'success'
           });
+          return response;
         } catch (error) {
           logger('[Study Assistant] Gemini request completed', {
-            round: round + 1,
+            round,
             durationMs: Date.now() - requestStartedAt,
             outcome: 'failure',
             code: getSafeErrorCode(error)
           });
-          error.round = currentRound;
-          error.thoughtSignaturePresent = thoughtSignaturePresent;
-          error.functionCallHasThoughtSignature = functionCallHasThoughtSignature;
+          error.round = round;
           throw error;
         }
+      }
 
-        phase = 'model_response';
-        const candidate = response?.candidates?.[0]?.content;
-        const parts = candidate?.parts;
-        if (!Array.isArray(parts)) {
-          throw new Error('The model returned no candidate content.');
+      const toolSelectionResponse = await requestModel(1, {
+        contents: toolSelectionContents,
+        tools: [{ functionDeclarations: allowedTools }],
+        toolConfig: {
+          functionCallingConfig: {
+            mode: 'VALIDATED',
+            allowedFunctionNames
+          }
         }
+      });
 
-        const functionCalls = parts
-          .filter((part) => part?.functionCall)
-          .map((part) => part.functionCall);
-        thoughtSignaturePresent = parts.some((part) =>
-          typeof part?.thoughtSignature === 'string' && part.thoughtSignature.length > 0
-        );
-        functionCallHasThoughtSignature = parts.some((part) =>
-          part?.functionCall
-          && typeof part.thoughtSignature === 'string'
-          && part.thoughtSignature.length > 0
-        );
+      phase = 'model_response';
+      const toolSelectionParts = toolSelectionResponse?.candidates?.[0]?.content?.parts;
+      if (!Array.isArray(toolSelectionParts)) {
+        throw new Error('The model returned no candidate content.');
+      }
 
-        if (functionCalls.length === 0) {
-          phase = 'record_selection';
-          const text = parts.find((part) => typeof part?.text === 'string')?.text;
-          let selection;
-          try {
-            selection = JSON.parse(text);
-          } catch {
-            throw new Error('The model returned an invalid record selection.');
-          }
+      const functionCalls = toolSelectionParts
+        .filter((part) => part?.functionCall)
+        .map((part) => part.functionCall);
 
-          if (!selection || typeof selection !== 'object' || Array.isArray(selection)
-            || !Array.isArray(selection.record_ids)
-            || selection.record_ids.length > MAX_SELECTED_RECORDS
-            || selection.record_ids.some((id) => typeof id !== 'string')) {
-            throw new Error('The model returned an invalid record selection.');
-          }
-          if (selection.record_ids.some((id) => !recordsById.has(id))) {
-            throw new Error('The model selected a record that was not returned by an authorized tool.');
-          }
-
-          const items = [...new Set(selection.record_ids)]
-            .map((id) => recordsById.get(id));
-          const groupCount = items.filter((item) => item.type === 'group').length;
-          const meetingCount = items.filter((item) => item.type === 'meeting').length;
-          const answer = items.length
-            ? `I found ${groupCount} study group(s) and ${meetingCount} upcoming meeting(s) relevant to your question.`
-            : 'I could not find a relevant study group or upcoming meeting in the available data.';
-
-          answerResult = { answer, items };
-          break;
-        }
-
-        const functionResponses = [];
+      if (functionCalls.length > 0) {
         phase = 'tool_execution';
         for (const [toolIndex, call] of functionCalls.entries()) {
           if (!allowedFunctionNames.includes(call.name)
@@ -224,14 +206,14 @@ function createStudyAssistantService({
           let result;
           const toolStartedAt = Date.now();
           logger('[Study Assistant] tool execution started', {
-            round: round + 1,
+            round: 1,
             toolIndex: toolIndex + 1,
             toolName: call.name
           });
           try {
             result = await toolHandlers[call.name](call.args || {});
             logger('[Study Assistant] tool execution completed', {
-              round: round + 1,
+              round: 1,
               toolIndex: toolIndex + 1,
               toolName: call.name,
               durationMs: Date.now() - toolStartedAt,
@@ -239,7 +221,7 @@ function createStudyAssistantService({
             });
           } catch (error) {
             logger('[Study Assistant] tool execution completed', {
-              round: round + 1,
+              round: 1,
               toolIndex: toolIndex + 1,
               toolName: call.name,
               durationMs: Date.now() - toolStartedAt,
@@ -249,30 +231,34 @@ function createStudyAssistantService({
             result = { error: error.message || 'The requested data could not be loaded.' };
           }
 
-          let modelResult = result;
           if (Array.isArray(result)) {
-            modelResult = result
+            const displayedRecords = result
               .filter((record) => record && typeof record.id === 'string')
               .map((record) => toDisplayedRecord(call.name, record));
-            for (const record of modelResult) {
+            for (const record of displayedRecords) {
               recordsById.set(record.id, record);
             }
           }
-
-          functionResponses.push({
-            functionResponse: {
-              name: call.name,
-              response: { result: modelResult }
-            }
-          });
         }
-
-        contents.push(candidate, { role: 'user', parts: functionResponses });
       }
 
-      if (!answerResult) {
-        throw new Error('The model exceeded the tool-call limit.');
+      phase = 'record_selection';
+      let selectionResponse = toolSelectionResponse;
+      if (functionCalls.length > 0) {
+        const records = [...recordsById.values()];
+        const selectionContents = [{
+          role: 'user',
+          parts: [{
+            text: `Select relevant records for this student's question. Return only JSON with a record_ids array containing IDs from the available records. Never invent IDs. Question: ${question.trim()} Available records: ${JSON.stringify(records)}`
+          }]
+        }];
+        selectionResponse = await requestModel(2, { contents: selectionContents });
       }
+
+      const selectionText = selectionResponse?.candidates?.[0]?.content?.parts
+        ?.find((part) => typeof part?.text === 'string')?.text;
+      const items = parseSelectedItems(selectionText, recordsById);
+      answerResult = createAnswer(items);
     } catch (error) {
       const code = getSafeErrorCode(error);
       logger('[Study Assistant] request failed', {
@@ -317,9 +303,7 @@ function createStudyAssistantService({
           code,
           error.httpStatus,
           error.providerReason,
-          error.round,
-          error.thoughtSignaturePresent,
-          error.functionCallHasThoughtSignature
+          error.round
         );
       }
     }
