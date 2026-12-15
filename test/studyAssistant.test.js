@@ -210,6 +210,7 @@ test('Study Assistant logs provider status without logging prompt or provider me
   const providerError = new Error('sensitive provider response');
   providerError.code = 'MODEL_PROVIDER_ERROR';
   providerError.httpStatus = 403;
+  providerError.providerReason = 'PERMISSION_DENIED';
   const service = createService({
     handlers: {},
     logger: (...args) => logged.push(args),
@@ -225,6 +226,7 @@ test('Study Assistant logs provider status without logging prompt or provider me
     (error) => error.status === 503
       && error.code === 'MODEL_PROVIDER_ERROR'
       && error.httpStatus === 403
+      && error.providerReason === 'PERMISSION_DENIED'
   );
   assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',

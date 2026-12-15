@@ -130,6 +130,64 @@ test('modelClient converts provider rate-limit and HTTP failures into model erro
         && /HTTP 502/.test(error.message)
     );
   });
+
+  await withModelConfig({ apiKey: 'test-api-key' }, async () => ({
+    status: 400,
+    ok: false,
+    json: async () => ({
+      error: {
+        status: 'INVALID_ARGUMENT',
+        message: 4
+      }
+    })
+  }), async () => {
+    await assert.rejects(
+      generateContent(request),
+      (error) => error.code === 'MODEL_PROVIDER_ERROR'
+        && error.providerReason === 'INVALID_ARGUMENT'
+    );
+  });
+
+  await withModelConfig({ apiKey: 'test-api-key' }, async () => ({
+    status: 500,
+    ok: false,
+    json: async () => {
+      throw new Error('invalid provider error response');
+    }
+  }), async () => {
+    await assert.rejects(
+      generateContent(request),
+      (error) => error.code === 'MODEL_PROVIDER_ERROR'
+        && error.providerReason === undefined
+    );
+  });
+
+  await withModelConfig({ apiKey: 'test-api-key' }, async () => ({
+    status: 500,
+    ok: false
+  }), async () => {
+    await assert.rejects(
+      generateContent(request),
+      (error) => error.code === 'MODEL_PROVIDER_ERROR'
+        && error.providerReason === undefined
+    );
+  });
+
+  await withModelConfig({ apiKey: 'test-api-key' }, async () => ({
+    status: 400,
+    ok: false,
+    json: async () => ({
+      error: {
+        status: 'invalid-status'
+      }
+    })
+  }), async () => {
+    await assert.rejects(
+      generateContent(request),
+      (error) => error.code === 'MODEL_PROVIDER_ERROR'
+        && error.providerReason === undefined
+    );
+  });
 });
 
 test('modelClient reports unavailable provider and response parsing failures', async () => {
