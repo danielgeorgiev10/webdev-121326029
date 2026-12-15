@@ -227,12 +227,14 @@ test('Study Assistant logs provider status without logging prompt or provider me
       && error.code === 'MODEL_PROVIDER_ERROR'
       && error.httpStatus === 403
       && error.providerReason === 'PERMISSION_DENIED'
+      && error.round === 1
   );
   assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',
     {
       code: 'MODEL_PROVIDER_ERROR',
       phase: 'model_request',
+      round: 1,
       terminationReason: 'MODEL_PROVIDER_ERROR',
       httpStatus: 403,
       errorName: 'Error',
@@ -268,6 +270,7 @@ test('Study Assistant sanitizes malformed diagnostic metadata', async () => {
     {
       code: 'UNCLASSIFIED',
       phase: 'model_request',
+      round: 1,
       terminationReason: 'UNCLASSIFIED',
       httpStatus: undefined,
       errorName: 'Error',

@@ -2,7 +2,7 @@ const FALLBACK_MESSAGE = 'The Study Assistant is temporarily unavailable. Please
 const MAX_TOOL_ROUNDS = 4;
 const MAX_SELECTED_RECORDS = 20;
 
-function assistantError(status, message, code, httpStatus, providerReason) {
+function assistantError(status, message, code, httpStatus, providerReason, round) {
   const error = new Error(message);
   error.status = status;
   error.code = code;
@@ -11,6 +11,9 @@ function assistantError(status, message, code, httpStatus, providerReason) {
   }
   if (typeof providerReason === 'string') {
     error.providerReason = providerReason;
+  }
+  if (Number.isInteger(round)) {
+    error.round = round;
   }
   return error;
 }
@@ -74,6 +77,7 @@ function createStudyAssistantService({
     let answerResult;
     let serviceError;
     let phase = 'tool_setup';
+    let currentRound;
 
     try {
       const toolHandlers = createToolHandlers(sessionId);
@@ -101,6 +105,7 @@ function createStudyAssistantService({
       const allowedFunctionNames = toolDefinitions.map((tool) => tool.name);
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+        currentRound = round + 1;
         phase = 'model_request';
         const requestTimeoutMs = Math.max(1, timeoutMs - 1000);
         const requestStartedAt = Date.now();
@@ -134,6 +139,7 @@ function createStudyAssistantService({
             outcome: 'failure',
             code: getSafeErrorCode(error)
           });
+          error.round = currentRound;
           throw error;
         }
 
@@ -245,6 +251,7 @@ function createStudyAssistantService({
       logger('[Study Assistant] request failed', {
         code,
         phase,
+        round: currentRound,
         terminationReason: serviceTimeoutTriggered
           ? 'SERVICE_TIMEOUT'
           : code === 'MODEL_TIMEOUT'
@@ -282,7 +289,8 @@ function createStudyAssistantService({
           FALLBACK_MESSAGE,
           code,
           error.httpStatus,
-          error.providerReason
+          error.providerReason,
+          error.round
         );
       }
     }
