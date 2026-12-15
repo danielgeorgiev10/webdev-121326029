@@ -116,10 +116,6 @@ function createStudyAssistantService({
                 allowedFunctionNames
               }
             },
-            generationConfig: {
-              temperature: 0,
-              thinkingConfig: { thinkingLevel: 'MINIMAL' }
-            },
             signal: abortController.signal,
             timeoutMs: requestTimeoutMs
           });
