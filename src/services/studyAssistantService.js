@@ -212,7 +212,7 @@ function createStudyAssistantService({
         tools: [{ functionDeclarations: allowedTools }],
         toolConfig: {
           functionCallingConfig: {
-            mode: 'VALIDATED',
+            mode: 'ANY',
             allowedFunctionNames
           }
         }
