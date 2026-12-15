@@ -2,9 +2,10 @@ const FALLBACK_MESSAGE = 'The Study Assistant is temporarily unavailable. Please
 const MAX_TOOL_ROUNDS = 4;
 const MAX_SELECTED_RECORDS = 20;
 
-function assistantError(status, message) {
+function assistantError(status, message, code) {
   const error = new Error(message);
   error.status = status;
+  error.code = code;
   return error;
 }
 
@@ -52,10 +53,10 @@ function createStudyAssistantService({
 }) {
   async function answerQuestion(sessionId, question) {
     if (!sessionId) {
-      throw assistantError(401, 'Authentication is required.');
+      throw assistantError(401, 'Authentication is required.', 'AUTH_REQUIRED');
     }
     if (typeof question !== 'string' || question.trim() === '' || question.length > 1000) {
-      throw assistantError(400, 'Enter a question of 1 to 1000 characters.');
+      throw assistantError(400, 'Enter a question of 1 to 1000 characters.', 'INVALID_REQUEST');
     }
 
     const abortController = new AbortController();
@@ -253,15 +254,27 @@ function createStudyAssistantService({
       });
 
       if (abortController.signal.aborted || error.code === 'MODEL_TIMEOUT') {
-        serviceError = assistantError(503, 'The Study Assistant timed out. Please use the Groups and Upcoming Meetings pages.');
+        serviceError = assistantError(
+          503,
+          'The Study Assistant timed out. Please use the Groups and Upcoming Meetings pages.',
+          serviceTimeoutTriggered ? 'SERVICE_TIMEOUT' : 'MODEL_TIMEOUT'
+        );
       } else if (error.code === 'MODEL_API_KEY_MISSING') {
-        serviceError = assistantError(503, 'The Study Assistant is not configured. Please use the Groups and Upcoming Meetings pages.');
+        serviceError = assistantError(
+          503,
+          'The Study Assistant is not configured. Please use the Groups and Upcoming Meetings pages.',
+          'MODEL_API_KEY_MISSING'
+        );
       } else if (error.code === 'MODEL_RATE_LIMITED') {
-        serviceError = assistantError(503, 'The Study Assistant is rate-limited. Please use the Groups and Upcoming Meetings pages.');
+        serviceError = assistantError(
+          503,
+          'The Study Assistant is rate-limited. Please use the Groups and Upcoming Meetings pages.',
+          'MODEL_RATE_LIMITED'
+        );
       } else if (error.status) {
         serviceError = error;
       } else {
-        serviceError = assistantError(503, FALLBACK_MESSAGE);
+        serviceError = assistantError(503, FALLBACK_MESSAGE, code);
       }
     }
 

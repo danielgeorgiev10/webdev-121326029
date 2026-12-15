@@ -293,7 +293,9 @@ test('Study Assistant aborts a slow model call and returns a timeout fallback', 
 
   await assert.rejects(
     service.answerQuestion('session-1', 'Find open groups'),
-    (error) => error.status === 503 && /timed out/i.test(error.message)
+    (error) => error.status === 503
+      && error.code === 'SERVICE_TIMEOUT'
+      && /timed out/i.test(error.message)
   );
   assert.strictEqual(logged.at(-1)[1].terminationReason, 'SERVICE_TIMEOUT');
   assert.strictEqual(logged.at(-2)[1].code, 'UNCLASSIFIED');
@@ -315,7 +317,9 @@ test('Study Assistant distinguishes a Gemini request timeout from the service ti
 
   await assert.rejects(
     service.answerQuestion('session-1', 'Find open groups'),
-    (error) => error.status === 503 && /timed out/i.test(error.message)
+    (error) => error.status === 503
+      && error.code === 'MODEL_TIMEOUT'
+      && /timed out/i.test(error.message)
   );
   assert.strictEqual(logged.at(-1)[1].terminationReason, 'GEMINI_REQUEST_TIMEOUT');
   assert.strictEqual(logged.at(-2)[1].code, 'MODEL_TIMEOUT');

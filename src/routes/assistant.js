@@ -28,7 +28,10 @@ router.post('/ask', requireAuth, async (req, res, next) => {
     return res.status(200).json(result);
   } catch (error) {
     if (error.status && [400, 401, 503].includes(error.status)) {
-      return res.status(error.status).json({ error: error.message });
+      return res.status(error.status).json({
+        error: error.message,
+        code: typeof error.code === 'string' ? error.code : 'UNCLASSIFIED'
+      });
     }
     return next(error);
   }
