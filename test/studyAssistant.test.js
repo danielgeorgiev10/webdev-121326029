@@ -135,7 +135,8 @@ test('Study Assistant logs Gemini and tool durations with round numbers without 
     '[Study Assistant] Gemini request completed'
   ]);
   assert.deepStrictEqual(logged.map(([, details]) => details.round), [1, 1, 1, 1, 2, 2]);
-  assert.strictEqual(logged[0][1].timeoutMs, 59000);
+  assert.strictEqual(logged[0][1].timeoutMs, 24000);
+  assert.strictEqual(logged[0][1].attempt, 1);
   assert.strictEqual(logged[1][1].outcome, 'success');
   assert.strictEqual(logged[3][1].outcome, 'success');
   assert.strictEqual(logged[2][1].toolIndex, 1);
@@ -329,6 +330,104 @@ test('Study Assistant distinguishes a Gemini request timeout from the service ti
   assert.strictEqual(logged.at(-2)[1].code, 'MODEL_TIMEOUT');
 });
 
+test('Study Assistant retries transient Gemini failures once without retrying invalid requests', async () => {
+  for (const transientError of [
+    Object.assign(new Error('temporarily unavailable'), {
+      code: 'MODEL_PROVIDER_ERROR',
+      httpStatus: 503
+    }),
+    Object.assign(new Error('rate limited'), {
+      code: 'MODEL_PROVIDER_ERROR',
+      httpStatus: 429
+    }),
+    Object.assign(new Error('network unavailable'), {
+      code: 'MODEL_UNAVAILABLE'
+    }),
+    new Error('unclassified provider failure')
+  ]) {
+    let transientCalls = 0;
+    const transientService = createService({
+      handlers: {},
+      modelClient: {
+        generateContent: async () => {
+          transientCalls += 1;
+          if (transientCalls === 1) {
+            throw transientError;
+          }
+          return {
+            candidates: [{
+              content: {
+                parts: [{ text: JSON.stringify({ record_ids: [] }) }]
+              }
+            }]
+          };
+        }
+      }
+    });
+
+    await transientService.answerQuestion('session-1', 'Find open groups');
+    assert.strictEqual(transientCalls, 2);
+  }
+
+  let repeatedFailureCalls = 0;
+  const repeatedFailureService = createService({
+    handlers: {},
+    modelClient: {
+      generateContent: async () => {
+        repeatedFailureCalls += 1;
+        const error = new Error('temporarily unavailable');
+        error.code = 'MODEL_PROVIDER_ERROR';
+        error.httpStatus = 503;
+        throw error;
+      }
+    }
+  });
+
+  await assert.rejects(
+    repeatedFailureService.answerQuestion('session-1', 'Find open groups'),
+    (error) => error.status === 503 && error.httpStatus === 503
+  );
+  assert.strictEqual(repeatedFailureCalls, 2);
+
+  let invalidCalls = 0;
+  const invalidService = createService({
+    handlers: {},
+    modelClient: {
+      generateContent: async () => {
+        invalidCalls += 1;
+        const error = new Error('invalid request');
+        error.code = 'MODEL_PROVIDER_ERROR';
+        error.httpStatus = 400;
+        throw error;
+      }
+    }
+  });
+
+  await assert.rejects(
+    invalidService.answerQuestion('session-1', 'Find open groups'),
+    (error) => error.status === 503 && error.httpStatus === 400
+  );
+  assert.strictEqual(invalidCalls, 1);
+});
+
+test('Study Assistant normalizes primitive Gemini failures', async () => {
+  const service = createService({
+    handlers: {},
+    modelClient: {
+      generateContent: async () => {
+        throw null;
+      }
+    }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'Find open groups'),
+    (error) => error.status === 503
+      && error.code === 'UNCLASSIFIED'
+      && error.round === 1
+  );
+});
+
 test('Study Assistant allows up to 60 seconds overall for Gemini calls', async () => {
   let providerTimeoutMs;
   const service = createService({
@@ -348,7 +447,7 @@ test('Study Assistant allows up to 60 seconds overall for Gemini calls', async (
   });
 
   await service.answerQuestion('session-1', 'Find groups');
-  assert.strictEqual(providerTimeoutMs, 59000);
+  assert.strictEqual(providerTimeoutMs, 24000);
 });
 
 test('Study Assistant validates empty and oversized questions before calling the model', async () => {

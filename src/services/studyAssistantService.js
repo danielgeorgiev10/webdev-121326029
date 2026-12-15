@@ -58,9 +58,16 @@ function getSourceLocation(error) {
 }
 
 function getSafeErrorCode(error) {
-  return typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
+  return error && typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
     ? error.code
     : 'UNCLASSIFIED';
+}
+
+function isTransientModelError(error) {
+  const code = getSafeErrorCode(error);
+  return code === 'MODEL_UNAVAILABLE'
+    || code === 'UNCLASSIFIED'
+    || (code === 'MODEL_PROVIDER_ERROR' && [429, 503].includes(error.httpStatus));
 }
 
 function parseSelectedItems(text, recordsById) {
@@ -148,33 +155,47 @@ function createStudyAssistantService({
       async function requestModel(round, request) {
         currentRound = round;
         phase = 'model_request';
-        const requestTimeoutMs = Math.max(1, timeoutMs - 1000);
-        const requestStartedAt = Date.now();
-        logger('[Study Assistant] Gemini request started', {
-          round,
-          timeoutMs: requestTimeoutMs
-        });
-        try {
-          const response = await modelClient.generateContent({
-            ...request,
-            signal: abortController.signal,
+        const requestTimeoutMs = Math.max(1, Math.floor(timeoutMs / 2) - 6000);
+
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
+          const requestStartedAt = Date.now();
+          logger('[Study Assistant] Gemini request started', {
+            round,
+            attempt,
             timeoutMs: requestTimeoutMs
           });
-          logger('[Study Assistant] Gemini request completed', {
-            round,
-            durationMs: Date.now() - requestStartedAt,
-            outcome: 'success'
-          });
-          return response;
-        } catch (error) {
-          logger('[Study Assistant] Gemini request completed', {
-            round,
-            durationMs: Date.now() - requestStartedAt,
-            outcome: 'failure',
-            code: getSafeErrorCode(error)
-          });
-          error.round = round;
-          throw error;
+          try {
+            const response = await modelClient.generateContent({
+              ...request,
+              signal: abortController.signal,
+              timeoutMs: requestTimeoutMs
+            });
+            logger('[Study Assistant] Gemini request completed', {
+              round,
+              attempt,
+              durationMs: Date.now() - requestStartedAt,
+              outcome: 'success'
+            });
+            return response;
+          } catch (error) {
+            logger('[Study Assistant] Gemini request completed', {
+              round,
+              attempt,
+              durationMs: Date.now() - requestStartedAt,
+              outcome: 'failure',
+              code: getSafeErrorCode(error)
+            });
+            if (attempt === 1 && !abortController.signal.aborted && isTransientModelError(error)) {
+              await new Promise((resolve) => setTimeout(resolve, 250));
+              continue;
+            }
+
+            const diagnosticError = error instanceof Object
+              ? error
+              : new Error('Gemini returned an unclassified failure.');
+            diagnosticError.round = round;
+            throw diagnosticError;
+          }
         }
       }
 
