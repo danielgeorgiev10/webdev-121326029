@@ -73,16 +73,9 @@ test('Study Assistant uses the default minimal thinking and only verified record
   const result = await service.answerQuestion('session-1', 'Find an algorithms study group');
 
   assert.deepStrictEqual(toolCalls, [{ course: 'Algorithms' }]);
-  assert.strictEqual(modelCalls.length, 2);
+  assert.strictEqual(modelCalls.length, 1);
   assert.strictEqual(modelCalls[0].toolConfig.functionCallingConfig.mode, 'ANY');
-  assert.strictEqual(modelCalls[1].toolConfig, undefined);
-  assert.deepStrictEqual(modelCalls[1].generationConfig, {
-    responseMimeType: 'application/json'
-  });
   assert.strictEqual(modelCalls[0].generationConfig, undefined);
-  const selectionPrompt = modelCalls[1].contents[0].parts[0].text;
-  assert.match(selectionPrompt, /"id":"group-1"/);
-  assert.doesNotMatch(selectionPrompt, /functionResponse|owner_id|private-owner-id/);
   assert.deepStrictEqual(result.items, [{
     id: 'group-1',
     type: 'group',
@@ -133,11 +126,9 @@ test('Study Assistant logs Gemini and tool durations with round numbers without 
     '[Study Assistant] Gemini request started',
     '[Study Assistant] Gemini request completed',
     '[Study Assistant] tool execution started',
-    '[Study Assistant] tool execution completed',
-    '[Study Assistant] Gemini request started',
-    '[Study Assistant] Gemini request completed'
+    '[Study Assistant] tool execution completed'
   ]);
-  assert.deepStrictEqual(logged.map(([, details]) => details.round), [1, 1, 1, 1, 2, 2]);
+  assert.deepStrictEqual(logged.map(([, details]) => details.round), [1, 1, 1, 1]);
   assert.strictEqual(logged[0][1].timeoutMs, 24000);
   assert.strictEqual(logged[0][1].attempt, 1);
   assert.strictEqual(logged[1][1].outcome, 'success');
@@ -149,33 +140,18 @@ test('Study Assistant logs Gemini and tool durations with round numbers without 
   assert.doesNotMatch(JSON.stringify(logged), /private question text|group-1/);
 });
 
-test('Study Assistant rejects model-selected IDs not present in tool results', async () => {
+test('Study Assistant uses only verified records returned by authorized tools', async () => {
   const service = createService({
     handlers: {
       list_my_groups: async () => [{ id: 'real-group' }]
     },
     modelClient: {
       generateContent: async (request) => {
-        if (request.toolConfig?.functionCallingConfig.mode === 'ANY') {
-          return {
-            candidates: [{
-              content: {
-                role: 'model',
-                parts: [{
-                  functionCall: {
-                    name: 'list_my_groups',
-                    args: {}
-                  }
-                }]
-              }
-            }]
-          };
-        }
         return {
           candidates: [{
             content: {
               role: 'model',
-              parts: [{ text: JSON.stringify({ record_ids: ['invented-group'] }) }]
+              parts: [{ functionCall: { name: 'list_my_groups', args: {} } }]
             }
           }]
         };
@@ -183,10 +159,8 @@ test('Study Assistant rejects model-selected IDs not present in tool results', a
     }
   });
 
-  await assert.rejects(
-    service.answerQuestion('session-1', 'What groups have I joined?'),
-    (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
-  );
+  const result = await service.answerQuestion('session-1', 'What groups have I joined?');
+  assert.deepStrictEqual(result.items.map((item) => item.id), ['real-group']);
 });
 
 test('Study Assistant gives a clear fallback when the model key is missing', async () => {
@@ -542,32 +516,23 @@ test('Study Assistant supports tools with no input properties', async () => {
   assert.match(result.answer, /could not find/i);
 });
 
-test('Study Assistant validates model selection JSON, IDs, count and types', async () => {
-  for (const text of [
-    undefined,
-    JSON.stringify(null),
-    JSON.stringify({}),
-    JSON.stringify({ record_ids: Array(21).fill('id') }),
-    JSON.stringify({ record_ids: [4] })
-  ]) {
-    const service = createService({
-      handlers: {},
-      modelClient: {
-        generateContent: async () => ({
-          candidates: [{
-            content: {
-              parts: text === undefined ? [{}] : [{ text }]
-            }
-          }]
-        })
-      }
-    });
+test('Study Assistant returns no records when the model does not call a tool', async () => {
+  const service = createService({
+    handlers: {},
+    modelClient: {
+      generateContent: async () => ({
+        candidates: [{
+          content: {
+            parts: [{ text: 'No tool call was made.' }]
+          }
+        }]
+      })
+    }
+  });
 
-    await assert.rejects(
-      service.answerQuestion('session-1', 'Find groups'),
-      (error) => error.status === 503 && /temporarily unavailable/i.test(error.message)
-    );
-  }
+  const result = await service.answerQuestion('session-1', 'Find groups');
+  assert.deepStrictEqual(result.items, []);
+  assert.match(result.answer, /could not find/i);
 });
 
 test('Study Assistant rejects unknown tools and allowed tools without handlers', async () => {
@@ -685,10 +650,9 @@ test('Study Assistant fills missing group display fields with null', async () =>
   });
 });
 
-test('Study Assistant handles tool errors and non-array tool results without sending tool history', async () => {
+test('Study Assistant handles tool errors and non-array tool results', async () => {
   let modelCalls = 0;
   let handlerCalls = 0;
-  let finalRequest;
   const service = createService({
     handlers: {
       search_open_groups: async () => {
@@ -699,24 +663,14 @@ test('Study Assistant handles tool errors and non-array tool results without sen
     modelClient: {
       generateContent: async (request) => {
         modelCalls += 1;
-        if (modelCalls === 1) {
-          return {
-            candidates: [{
-              content: {
-                role: 'model',
-                parts: [
-                  { functionCall: { name: 'search_open_groups' } },
-                  { functionCall: { name: 'search_open_groups', args: {} } }
-                ]
-              }
-            }]
-          };
-        }
-        finalRequest = request;
         return {
           candidates: [{
             content: {
-              parts: [{ text: JSON.stringify({ record_ids: [] }) }]
+              role: 'model',
+              parts: [
+                { functionCall: { name: 'search_open_groups' } },
+                { functionCall: { name: 'search_open_groups', args: {} } }
+              ]
             }
           }]
         };
@@ -728,32 +682,31 @@ test('Study Assistant handles tool errors and non-array tool results without sen
   assert.deepStrictEqual(result.items, []);
   assert.strictEqual(handlerCalls, 2);
   assert.match(result.answer, /could not find/i);
-  assert.strictEqual(finalRequest.toolConfig, undefined);
-  assert.ok(finalRequest.contents[0].parts[0].text.includes('Available records: []'));
-  assert.doesNotMatch(JSON.stringify(finalRequest.contents), /functionResponse/);
+  assert.strictEqual(modelCalls, 1);
 });
 
-test('Study Assistant completes a clean selection request after tool execution', async () => {
+test('Study Assistant completes after tool execution with one model request', async () => {
   let modelCalls = 0;
   const service = createService({
     handlers: { search_open_groups: async () => [] },
     modelClient: {
-      generateContent: async () => ({
-        candidates: [{
-          content: {
-            role: 'model',
-            parts: modelCalls++ === 0
-              ? [{ functionCall: { name: 'search_open_groups' } }]
-              : [{ text: JSON.stringify({ record_ids: [] }) }]
-          }
-        }]
-      })
+      generateContent: async () => {
+        modelCalls += 1;
+        return {
+          candidates: [{
+            content: {
+              role: 'model',
+              parts: [{ functionCall: { name: 'search_open_groups' } }]
+            }
+          }]
+        };
+      }
     }
   });
 
   const result = await service.answerQuestion('session-1', 'Find open groups');
   assert.deepStrictEqual(result.items, []);
-  assert.strictEqual(modelCalls, 2);
+  assert.strictEqual(modelCalls, 1);
 });
 
 test('Study Assistant maps provider timeout and rate-limit errors to service errors', async () => {

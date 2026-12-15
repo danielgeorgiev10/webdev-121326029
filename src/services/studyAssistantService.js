@@ -78,27 +78,6 @@ function isTransientModelError(error) {
     || (code === 'MODEL_PROVIDER_ERROR' && [429, 503].includes(error.httpStatus));
 }
 
-function parseSelectedItems(text, recordsById) {
-  let selection;
-  try {
-    selection = JSON.parse(text);
-  } catch {
-    throw new Error('The model returned an invalid record selection.');
-  }
-
-  if (!selection || typeof selection !== 'object' || Array.isArray(selection)
-    || !Array.isArray(selection.record_ids)
-    || selection.record_ids.length > MAX_SELECTED_RECORDS
-    || selection.record_ids.some((id) => typeof id !== 'string')) {
-    throw new Error('The model returned an invalid record selection.');
-  }
-  if (selection.record_ids.some((id) => !recordsById.has(id))) {
-    throw new Error('The model selected a record that was not returned by an authorized tool.');
-  }
-
-  return [...new Set(selection.record_ids)].map((id) => recordsById.get(id));
-}
-
 function createAnswer(items) {
   const groupCount = items.filter((item) => item.type === 'group').length;
   const meetingCount = items.filter((item) => item.type === 'meeting').length;
@@ -275,25 +254,7 @@ function createStudyAssistantService({
         }
       }
 
-      phase = 'record_selection';
-      let selectionResponse = toolSelectionResponse;
-      if (functionCalls.length > 0) {
-        const records = [...recordsById.values()];
-        const selectionContents = [{
-          role: 'user',
-          parts: [{
-            text: `Select relevant records for this student's question. Return only JSON with a record_ids array containing IDs from the available records. Never invent IDs. Question: ${question.trim()} Available records: ${JSON.stringify(records)}`
-          }]
-        }];
-        selectionResponse = await requestModel(2, {
-          contents: selectionContents,
-          generationConfig: { responseMimeType: 'application/json' }
-        });
-      }
-
-      const selectionText = selectionResponse?.candidates?.[0]?.content?.parts
-        ?.find((part) => typeof part?.text === 'string')?.text;
-      const items = parseSelectedItems(selectionText, recordsById);
+      const items = [...recordsById.values()].slice(0, MAX_SELECTED_RECORDS);
       answerResult = createAnswer(items);
     } catch (error) {
       const code = getSafeErrorCode(error);
