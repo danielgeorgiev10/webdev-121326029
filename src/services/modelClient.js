@@ -18,6 +18,18 @@ function getProviderReason(errorBody) {
     if (unknownField) {
       return `UNKNOWN_FIELD:${unknownField[1]}`;
     }
+    if (/thought.?signature/i.test(providerMessage)) {
+      return 'INVALID_THOUGHT_SIGNATURE';
+    }
+    if (/function.?response/i.test(providerMessage)) {
+      return 'INVALID_FUNCTION_RESPONSE';
+    }
+    if (/tool.?call/i.test(providerMessage)) {
+      return 'INVALID_TOOL_HISTORY';
+    }
+    if (/function.?call/i.test(providerMessage)) {
+      return 'INVALID_FUNCTION_CALL';
+    }
   }
   return typeof providerStatus === 'string' && /^[A-Z0-9_]+$/.test(providerStatus)
     ? providerStatus

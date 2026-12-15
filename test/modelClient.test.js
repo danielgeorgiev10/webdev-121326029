@@ -148,6 +148,29 @@ test('modelClient converts provider rate-limit and HTTP failures into model erro
     );
   });
 
+  for (const [message, providerReason] of [
+    ['Invalid thought signature in tool history', 'INVALID_THOUGHT_SIGNATURE'],
+    ['Invalid function response payload', 'INVALID_FUNCTION_RESPONSE'],
+    ['Invalid tool call history', 'INVALID_TOOL_HISTORY'],
+    ['Invalid function call payload', 'INVALID_FUNCTION_CALL']
+  ]) {
+    await withModelConfig({ apiKey: 'test-api-key' }, async () => ({
+      status: 400,
+      ok: false,
+      json: async () => ({
+        error: {
+          status: 'INVALID_ARGUMENT',
+          message
+        }
+      })
+    }), async () => {
+      await assert.rejects(
+        generateContent(request),
+        (error) => error.providerReason === providerReason
+      );
+    });
+  }
+
   await withModelConfig({ apiKey: 'test-api-key' }, async () => ({
     status: 500,
     ok: false,
