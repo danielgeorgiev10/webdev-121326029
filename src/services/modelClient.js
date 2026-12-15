@@ -20,7 +20,7 @@ async function generateContent({
     throw modelError('MODEL_API_KEY_MISSING', 'Gemini API key is missing.');
   }
 
-  const modelName = process.env.MODEL_NAME || 'gemini-3-flash-preview';
+  const modelName = process.env.MODEL_NAME || 'gemini-3.5-flash-lite';
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const requestSignal = signal
     ? AbortSignal.any([signal, timeoutSignal])

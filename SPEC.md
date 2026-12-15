@@ -41,7 +41,7 @@ Study groups.
 <!-- Which model, which modality, and what it does for a user.
      Name three things or the check fails: the input it receives, the output it produces,
      and what happens when the model is slow, rate-limited or wrong. -->
-- Model: Gemini 3 Flash Preview, called only from a server-side service. The model must not access the database directly.
+- Model: Gemini 3.5 Flash-Lite, called only from a server-side service. The model must not access the database directly.
 - Input: The signed-in student's natural-language question about available study groups or upcoming meetings. Only information the student is authorized to access may be provided.
 - Output:  A concise answer containing relevant open study groups or upcoming meetings, based on information returned by the application's MCP tools.
 - When it fails: If the API key is missing, the request times out, the rate limit is reached, or the model returns an error, the application displays a clear error message and the student can use the regular group and meeting pages. No project data is changed by the model feature.
