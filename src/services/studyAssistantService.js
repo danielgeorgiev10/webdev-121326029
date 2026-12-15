@@ -8,7 +8,9 @@ function assistantError(
   httpStatus,
   providerReason,
   round,
-  phase
+  phase,
+  errorName,
+  sourceLocation
 ) {
   const error = new Error(message);
   error.status = status;
@@ -24,6 +26,12 @@ function assistantError(
   }
   if (typeof phase === 'string') {
     error.phase = phase;
+  }
+  if (typeof errorName === 'string') {
+    error.errorName = errorName;
+  }
+  if (typeof sourceLocation === 'string') {
+    error.sourceLocation = sourceLocation;
   }
   return error;
 }
@@ -329,7 +337,9 @@ function createStudyAssistantService({
           error.httpStatus,
           error.providerReason,
           error.round,
-          phase
+          phase,
+          typeof error.name === 'string' ? error.name : 'Error',
+          getSourceLocation(error)
         );
       }
     }

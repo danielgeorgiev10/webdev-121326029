@@ -34,6 +34,10 @@ router.post('/ask', requireAuth, async (req, res, next) => {
         httpStatus: Number.isInteger(error.httpStatus) ? error.httpStatus : undefined,
         round: Number.isInteger(error.round) ? error.round : undefined,
         phase: typeof error.phase === 'string' ? error.phase : undefined,
+        errorName: typeof error.errorName === 'string' ? error.errorName : undefined,
+        sourceLocation: typeof error.sourceLocation === 'string'
+          ? error.sourceLocation
+          : undefined,
         providerReason: typeof error.providerReason === 'string'
           ? error.providerReason
           : undefined
