@@ -231,6 +231,7 @@ test('Study Assistant logs provider status without logging prompt or provider me
       && error.providerReason === 'PERMISSION_DENIED'
       && error.round === 1
       && error.thoughtSignaturePresent === undefined
+      && error.functionCallHasThoughtSignature === undefined
   );
   assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',
@@ -368,6 +369,7 @@ test('Study Assistant reports whether the tool-call round preserved a thought si
     (error) => error.status === 503
       && error.round === 2
       && error.thoughtSignaturePresent === true
+      && error.functionCallHasThoughtSignature === true
   );
 });
 

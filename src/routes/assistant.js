@@ -36,6 +36,9 @@ router.post('/ask', requireAuth, async (req, res, next) => {
         thoughtSignaturePresent: typeof error.thoughtSignaturePresent === 'boolean'
           ? error.thoughtSignaturePresent
           : undefined,
+        functionCallHasThoughtSignature: typeof error.functionCallHasThoughtSignature === 'boolean'
+          ? error.functionCallHasThoughtSignature
+          : undefined,
         providerReason: typeof error.providerReason === 'string'
           ? error.providerReason
           : undefined

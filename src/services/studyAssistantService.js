@@ -2,7 +2,16 @@ const FALLBACK_MESSAGE = 'The Study Assistant is temporarily unavailable. Please
 const MAX_TOOL_ROUNDS = 4;
 const MAX_SELECTED_RECORDS = 20;
 
-function assistantError(status, message, code, httpStatus, providerReason, round, thoughtSignaturePresent) {
+function assistantError(
+  status,
+  message,
+  code,
+  httpStatus,
+  providerReason,
+  round,
+  thoughtSignaturePresent,
+  functionCallHasThoughtSignature
+) {
   const error = new Error(message);
   error.status = status;
   error.code = code;
@@ -17,6 +26,9 @@ function assistantError(status, message, code, httpStatus, providerReason, round
   }
   if (typeof thoughtSignaturePresent === 'boolean') {
     error.thoughtSignaturePresent = thoughtSignaturePresent;
+  }
+  if (typeof functionCallHasThoughtSignature === 'boolean') {
+    error.functionCallHasThoughtSignature = functionCallHasThoughtSignature;
   }
   return error;
 }
@@ -82,6 +94,7 @@ function createStudyAssistantService({
     let phase = 'tool_setup';
     let currentRound;
     let thoughtSignaturePresent;
+    let functionCallHasThoughtSignature;
 
     try {
       const toolHandlers = createToolHandlers(sessionId);
@@ -145,6 +158,7 @@ function createStudyAssistantService({
           });
           error.round = currentRound;
           error.thoughtSignaturePresent = thoughtSignaturePresent;
+          error.functionCallHasThoughtSignature = functionCallHasThoughtSignature;
           throw error;
         }
 
@@ -160,6 +174,11 @@ function createStudyAssistantService({
           .map((part) => part.functionCall);
         thoughtSignaturePresent = parts.some((part) =>
           typeof part?.thoughtSignature === 'string' && part.thoughtSignature.length > 0
+        );
+        functionCallHasThoughtSignature = parts.some((part) =>
+          part?.functionCall
+          && typeof part.thoughtSignature === 'string'
+          && part.thoughtSignature.length > 0
         );
 
         if (functionCalls.length === 0) {
@@ -299,7 +318,8 @@ function createStudyAssistantService({
           error.httpStatus,
           error.providerReason,
           error.round,
-          error.thoughtSignaturePresent
+          error.thoughtSignaturePresent,
+          error.functionCallHasThoughtSignature
         );
       }
     }
