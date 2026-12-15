@@ -74,6 +74,8 @@ test('Study Assistant uses the default minimal thinking and only verified record
 
   assert.deepStrictEqual(toolCalls, [{ course: 'Algorithms' }]);
   assert.strictEqual(modelCalls.length, 2);
+  assert.strictEqual(modelCalls[0].toolConfig.functionCallingConfig.mode, 'VALIDATED');
+  assert.strictEqual(modelCalls[1].toolConfig.functionCallingConfig.mode, 'AUTO');
   assert.ok(modelCalls.every((request) => request.generationConfig === undefined));
   assert.ok(modelCalls[1].contents.some((content) =>
     content.parts?.some((part) => part.functionResponse?.name === 'search_open_groups')
@@ -105,7 +107,7 @@ test('Study Assistant logs Gemini and tool durations with round numbers without 
     logger: (...args) => logged.push(args),
     modelClient: {
       generateContent: async (request) => {
-        if (request.toolConfig.functionCallingConfig.mode === 'ANY') {
+        if (request.toolConfig.functionCallingConfig.mode === 'VALIDATED') {
           return {
             candidates: [{
               content: {
@@ -154,7 +156,7 @@ test('Study Assistant rejects model-selected IDs not present in tool results', a
     },
     modelClient: {
       generateContent: async (request) => {
-        if (request.toolConfig.functionCallingConfig.mode === 'ANY') {
+        if (request.toolConfig.functionCallingConfig.mode === 'VALIDATED') {
           return {
             candidates: [{
               content: {

@@ -124,7 +124,7 @@ function createStudyAssistantService({
             tools: [{ functionDeclarations: allowedTools }],
             toolConfig: {
               functionCallingConfig: {
-                mode: round === 0 ? 'ANY' : 'AUTO',
+                mode: round === 0 ? 'VALIDATED' : 'AUTO',
                 allowedFunctionNames
               }
             },
