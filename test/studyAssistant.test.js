@@ -228,6 +228,7 @@ test('Study Assistant logs provider status without logging prompt or provider me
       && error.httpStatus === 403
       && error.providerReason === 'PERMISSION_DENIED'
       && error.round === 1
+      && error.thoughtSignaturePresent === undefined
   );
   assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',
@@ -328,6 +329,44 @@ test('Study Assistant distinguishes a Gemini request timeout from the service ti
   );
   assert.strictEqual(logged.at(-1)[1].terminationReason, 'GEMINI_REQUEST_TIMEOUT');
   assert.strictEqual(logged.at(-2)[1].code, 'MODEL_TIMEOUT');
+});
+
+test('Study Assistant reports whether the tool-call round preserved a thought signature', async () => {
+  let modelCalls = 0;
+  const service = createService({
+    handlers: {
+      search_open_groups: async () => [{ id: 'group-1' }]
+    },
+    modelClient: {
+      generateContent: async () => {
+        modelCalls += 1;
+        if (modelCalls === 1) {
+          return {
+            candidates: [{
+              content: {
+                parts: [{
+                  functionCall: { name: 'search_open_groups' },
+                  thoughtSignature: 'safe-signature-marker'
+                }]
+              }
+            }]
+          };
+        }
+        const error = new Error('provider rejected tool history');
+        error.code = 'MODEL_PROVIDER_ERROR';
+        error.httpStatus = 400;
+        error.providerReason = 'INVALID_ARGUMENT';
+        throw error;
+      }
+    }
+  });
+
+  await assert.rejects(
+    service.answerQuestion('session-1', 'Find open groups'),
+    (error) => error.status === 503
+      && error.round === 2
+      && error.thoughtSignaturePresent === true
+  );
 });
 
 test('Study Assistant allows up to 60 seconds overall for Gemini calls', async () => {

@@ -33,6 +33,9 @@ router.post('/ask', requireAuth, async (req, res, next) => {
         code: typeof error.code === 'string' ? error.code : 'UNCLASSIFIED',
         httpStatus: Number.isInteger(error.httpStatus) ? error.httpStatus : undefined,
         round: Number.isInteger(error.round) ? error.round : undefined,
+        thoughtSignaturePresent: typeof error.thoughtSignaturePresent === 'boolean'
+          ? error.thoughtSignaturePresent
+          : undefined,
         providerReason: typeof error.providerReason === 'string'
           ? error.providerReason
           : undefined

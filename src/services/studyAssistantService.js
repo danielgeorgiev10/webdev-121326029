@@ -2,7 +2,7 @@ const FALLBACK_MESSAGE = 'The Study Assistant is temporarily unavailable. Please
 const MAX_TOOL_ROUNDS = 4;
 const MAX_SELECTED_RECORDS = 20;
 
-function assistantError(status, message, code, httpStatus, providerReason, round) {
+function assistantError(status, message, code, httpStatus, providerReason, round, thoughtSignaturePresent) {
   const error = new Error(message);
   error.status = status;
   error.code = code;
@@ -14,6 +14,9 @@ function assistantError(status, message, code, httpStatus, providerReason, round
   }
   if (Number.isInteger(round)) {
     error.round = round;
+  }
+  if (typeof thoughtSignaturePresent === 'boolean') {
+    error.thoughtSignaturePresent = thoughtSignaturePresent;
   }
   return error;
 }
@@ -78,6 +81,7 @@ function createStudyAssistantService({
     let serviceError;
     let phase = 'tool_setup';
     let currentRound;
+    let thoughtSignaturePresent;
 
     try {
       const toolHandlers = createToolHandlers(sessionId);
@@ -140,6 +144,7 @@ function createStudyAssistantService({
             code: getSafeErrorCode(error)
           });
           error.round = currentRound;
+          error.thoughtSignaturePresent = thoughtSignaturePresent;
           throw error;
         }
 
@@ -153,6 +158,9 @@ function createStudyAssistantService({
         const functionCalls = parts
           .filter((part) => part?.functionCall)
           .map((part) => part.functionCall);
+        thoughtSignaturePresent = parts.some((part) =>
+          typeof part?.thoughtSignature === 'string' && part.thoughtSignature.length > 0
+        );
 
         if (functionCalls.length === 0) {
           phase = 'record_selection';
@@ -290,7 +298,8 @@ function createStudyAssistantService({
           code,
           error.httpStatus,
           error.providerReason,
-          error.round
+          error.round,
+          error.thoughtSignaturePresent
         );
       }
     }
