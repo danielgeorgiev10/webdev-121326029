@@ -79,23 +79,21 @@ How I checked: loaded the live Login page in the browser and read its Navigation
    How I checked: searched the source for `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, inspected `src/routes/auth.js`, `src/app.js`, and the seven existing `public/*.html` files.
 3. **The UI audit is partial.** Groups states and Assistant thinking/failure are documented, but create/join/meeting actions were not submitted, and the Assistant failure was simulated in the browser rather than produced by Gemini. The keyboard-only Login → read-only Groups search → Sign Out flow was verified.  
    How I checked: reviewed `docs/UI.md` and the saved screenshots; used the keyboard on the live Render app for login, a course filter that returned one group, and sign-out. No data-changing form was submitted.
-4. **Live Gemini latency and cost need verification after the model update.** `SPEC.md` now names Gemini 3.5 Flash-Lite, configured as the default for lower latency and function-calling reliability. The previous Gemini 3 Flash Preview request timed out at 60 seconds; the new model's live response and token usage still need measurement.
-   How I checked: reviewed the sanitized Render diagnostic, the user's timeout report, and Google's current model and thinking-level documentation. No real model request was made during this review.
-5. **The Exercise 4 no-`.env` self-check gives a false failure for an ignored local file.** The current `.env` is not committed or tracked, but the check fails because it tests file existence instead of Git tracking.  
+4. **The Exercise 4 no-`.env` self-check gives a false failure for an ignored local file.** The current `.env` is not committed or tracked, but the check fails because it tests file existence instead of Git tracking.  
    How I checked: inspected `checks/ex4.mjs` and compared its `read('.env') === null` condition with `git ls-files -- .env` and `git check-ignore -v -- .env`. The local file was left untouched.
 
 ## 8. Model feature
 
-- **Provider and behavior:** the server-side client calls Google's Gemini `generateContent` API with minimal thinking to reduce latency. The model selects authorized group or meeting records; the app builds the displayed answer from those records rather than trusting free-form model facts. Verify response relevance and latency after deploying this setting.
+- **Provider and behavior:** the server-side client calls Google's Gemini `generateContent` API with a one-call tool-selection phase followed by a clean JSON selection request. The model selects authorized group or meeting records; the app builds the displayed answer from those records rather than trusting free-form model facts.
   - How I checked: inspected `src/services/modelClient.js` and `src/services/studyAssistantService.js`.
 - **What leaves the app:** the student's question, tool definitions, and authorized records returned by the tools. Group records may include IDs, names, descriptions, course names/codes, and capacity counts; meeting records may include IDs, group names, date/time, and location. A user could include personal information in their own question.
-  - How I checked: traced `contents`, tool responses, and `toDisplayedRecord()` in `src/services/studyAssistantService.js`; no payload from the live timeout was captured.
-- **Cost per request:** not measured; no successful provider call or token usage was available during this review.
-  - How I checked: no successful provider response or token usage was observed. I will not invent token counts or a price.
+  - How I checked: traced `contents`, tool responses, and `toDisplayedRecord()` in `src/services/studyAssistantService.js`; the live request used a fixed non-sensitive question.
+- **Cost per request:** not measured; the live response did not expose token usage.
+  - How I checked: the live request returned HTTP 200 in 4.694 seconds, but token usage was not included in the application response. I will not invent token counts or a price.
 - **When the provider is down:** the endpoint returns a readable 503 error, and the UI directs the student to the ordinary Groups and Upcoming Meetings pages. The app does not return a generated fallback answer.
   - How I checked: inspected the error mapping in `src/services/studyAssistantService.js` and `public/js/assistant.js`; the UI error was demonstrated using a browser-local 503 stub, not a live provider failure.
-- **Testing note:** one earlier attempt to intercept the Assistant request stayed pending, so I navigated away. I cannot confirm whether that request reached the app server or Gemini. The later Assistant screenshots use a browser-local `fetch` replacement and did not send a request.
-  - How I checked: the page remained on “Thinking...” after the first attempt; the later browser-local stub returned 503 and restored the button. I made no further real Assistant request.
+- **Testing note:** the production Assistant was verified with a fixed non-sensitive question through the authenticated browser session.
+  - How I checked: the request returned HTTP 200 in 4.694 seconds and displayed two authorized Web Development groups; no API key or user prompt was exposed.
 
 ## 9. MCP
 
