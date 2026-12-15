@@ -76,7 +76,10 @@ test('Study Assistant uses the default minimal thinking and only verified record
   assert.strictEqual(modelCalls.length, 2);
   assert.strictEqual(modelCalls[0].toolConfig.functionCallingConfig.mode, 'ANY');
   assert.strictEqual(modelCalls[1].toolConfig, undefined);
-  assert.ok(modelCalls.every((request) => request.generationConfig === undefined));
+  assert.deepStrictEqual(modelCalls[1].generationConfig, {
+    responseMimeType: 'application/json'
+  });
+  assert.strictEqual(modelCalls[0].generationConfig, undefined);
   const selectionPrompt = modelCalls[1].contents[0].parts[0].text;
   assert.match(selectionPrompt, /"id":"group-1"/);
   assert.doesNotMatch(selectionPrompt, /functionResponse|owner_id|private-owner-id/);

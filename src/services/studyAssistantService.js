@@ -285,7 +285,10 @@ function createStudyAssistantService({
             text: `Select relevant records for this student's question. Return only JSON with a record_ids array containing IDs from the available records. Never invent IDs. Question: ${question.trim()} Available records: ${JSON.stringify(records)}`
           }]
         }];
-        selectionResponse = await requestModel(2, { contents: selectionContents });
+        selectionResponse = await requestModel(2, {
+          contents: selectionContents,
+          generationConfig: { responseMimeType: 'application/json' }
+        });
       }
 
       const selectionText = selectionResponse?.candidates?.[0]?.content?.parts
