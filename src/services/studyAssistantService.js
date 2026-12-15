@@ -2,10 +2,13 @@ const FALLBACK_MESSAGE = 'The Study Assistant is temporarily unavailable. Please
 const MAX_TOOL_ROUNDS = 4;
 const MAX_SELECTED_RECORDS = 20;
 
-function assistantError(status, message, code) {
+function assistantError(status, message, code, httpStatus) {
   const error = new Error(message);
   error.status = status;
   error.code = code;
+  if (Number.isInteger(httpStatus)) {
+    error.httpStatus = httpStatus;
+  }
   return error;
 }
 
@@ -269,12 +272,13 @@ function createStudyAssistantService({
         serviceError = assistantError(
           503,
           'The Study Assistant is rate-limited. Please use the Groups and Upcoming Meetings pages.',
-          'MODEL_RATE_LIMITED'
+          'MODEL_RATE_LIMITED',
+          error.httpStatus
         );
       } else if (error.status) {
         serviceError = error;
       } else {
-        serviceError = assistantError(503, FALLBACK_MESSAGE, code);
+        serviceError = assistantError(503, FALLBACK_MESSAGE, code, error.httpStatus);
       }
     }
 

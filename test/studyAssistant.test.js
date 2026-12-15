@@ -225,6 +225,8 @@ test('Study Assistant logs provider status without logging prompt or provider me
   await assert.rejects(
     service.answerQuestion('session-1', 'private question text'),
     (error) => error.status === 503
+      && error.code === 'MODEL_PROVIDER_ERROR'
+      && error.httpStatus === 403
   );
   assert.deepStrictEqual(logged.at(-1), [
     '[Study Assistant] request failed',
