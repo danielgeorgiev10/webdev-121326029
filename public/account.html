@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Account - StudyGroups</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/meetings.html" class="nav-brand">StudyGroups</a>
+    <div class="nav-links">
+      <a href="/groups.html" class="nav-link">Groups</a>
+      <a href="/my-groups.html" class="nav-link">My Groups</a>
+      <a href="/invitations.html" class="nav-link">My Invitations</a>
+      <a href="/meetings.html" class="nav-link">Upcoming Meetings</a>
+      <a href="/assistant.html" class="nav-link">Study Assistant</a>
+      <a href="/account.html" class="nav-link active">Account</a>
+      <button id="logoutBtn" class="btn-logout">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="account-card">
+      <div class="page-header">
+        <h1>Account</h1>
+        <p>Connect a Google account to use it for future sign-ins.</p>
+      </div>
+      <div id="accountAlert" class="alert-success" role="status" aria-live="polite" style="display: none;"></div>
+      <p id="googleStatus">Checking linked accounts...</p>
+      <a id="linkGoogleButton" class="btn-primary btn-google-link" href="/api/auth/google/link" hidden>
+        Link Google account
+      </a>
+    </section>
+  </main>
+
+  <script src="/js/account.js"></script>
+</body>
+</html>

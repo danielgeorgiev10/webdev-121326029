@@ -30,3 +30,19 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     errorAlert.style.display = 'block';
   }
 });
+
+const googleMessages = {
+  'not-linked': 'This Google account is not linked yet. Sign in with your password first, then link it from Account.',
+  unavailable: 'Google sign-in is not configured yet.',
+  failed: 'Google sign-in failed. Please try again.',
+  invalid: 'Google could not verify the sign-in request. Please try again.',
+  cancelled: 'Google sign-in was cancelled.',
+  reauthenticate: 'Please sign in with your password before linking a Google account.'
+};
+
+const googleResult = new URLSearchParams(window.location.search).get('google');
+if (googleResult && googleMessages[googleResult]) {
+  const errorAlert = document.getElementById('errorAlert');
+  errorAlert.textContent = googleMessages[googleResult];
+  errorAlert.style.display = 'block';
+}

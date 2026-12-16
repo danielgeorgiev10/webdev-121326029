@@ -43,7 +43,7 @@ Demo: sign in, open My Groups or Upcoming Meetings, create or join a group, acce
 
 ## What is wrong with it
 
-1. Registration and Google OAuth from `SPEC.md` are not implemented; the live app is local-password sign-in only.
+1. Registration is not implemented. Google sign-in is available only for accounts explicitly linked from Account settings after local-password sign-in.
 2. Edit Group and Edit Meeting screens are absent.
 3. Login has no submit-loading/disabled state, so repeated submissions remain possible.
 4. I have no confirmed successful live Gemini call or measured token/cost result.

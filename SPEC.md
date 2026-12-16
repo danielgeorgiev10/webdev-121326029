@@ -49,8 +49,8 @@ Study groups.
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
 - Local: Students can register and sign in using an e-mail address and password. Passwords are stored as bcrypt hashes, never as plain text.
-- Provider: Sign in with Google using the OAuth 2.0 authorization-code flow handled by the server.
-- Linking: A Google account is linked to an existing local account only after the student has signed in and explicitly confirms the linking process. Google accounts are identified by Google's unique account ID, not by e-mail address alone.
+- Provider: Students can sign in with a previously linked Google account using the server-side OAuth 2.0 authorization-code flow with PKCE.
+- Linking: A student must sign in with their local password and explicitly choose "Link Google account" in Account settings. Google accounts are identified by Google's unique subject ID, never by e-mail address alone; linking does not create accounts or automatically merge profiles.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
@@ -71,6 +71,7 @@ Study groups.
 - Mobile layout: On small screens, the groups list must display groups as cards instead of a table with horizontal scrolling.
 - Screens:
      - Login
+     - Account settings for linking a Google account
      - Registration
      - Groups list with search and filtering
     -  Create group
@@ -106,7 +107,8 @@ Express serves static HTML shells; the browser renders the pages and JavaScript 
 
 | Screen | Where it renders | Why | While data travels |
 | --- | --- | --- | --- |
-| Login | Browser (`public/login.html` and `public/js/login.js`) | The form needs no account data to appear, so a visitor can start immediately. | The form is visible immediately. Submitting sends `POST /api/auth/login`; an error appears inline, while success redirects to Upcoming Meetings. There is no submit-loading indicator. |
+| Login | Browser (`public/login.html` and `public/js/login.js`) | The password form and Google sign-in entry point are available immediately. | Password submission sends `POST /api/auth/login`; Google sign-in starts at `/api/auth/google`. Errors appear inline after a redirect. |
+| Account settings | Browser (`public/account.html` and `public/js/account.js`) | Linking requires an existing authenticated local account and an explicit action. | The page checks link status and starts the server-side OAuth flow only after the student selects "Link Google account". |
 | Registration | Not implemented | No registration page or route exists, so there is no rendering choice yet. | No registration screen or loading state is available. |
 | Groups list with search and filtering | Browser (`public/groups.html` and `public/js/groups.js`) | Search results update through `fetch()` without rendering the list on the server. | “Loading open groups...” appears before results; the browser then shows group cards, an empty state, or an error. |
 | Create group | Browser, as a form on `public/groups.html` | Creating a group is part of the same task as finding groups, so it shares that page rather than adding a separate route. | The button changes to “Creating...” and is disabled. Success navigates to Group Details; failure appears inline. |
@@ -171,6 +173,8 @@ To support meeting creation, the application requires an endpoint to retrieve gr
 - [AC-16] A student who is not the group owner cannot create a meeting for that group; the request is refused with 403.
 
 - [AC-17] A meeting with a date and time in the past is refused with 400.
+- [AC-18] A signed-in student explicitly starts Google account linking from Account settings, and the Google account is linked only to that same signed-in profile.
+- [AC-19] A student can sign in with a previously linked Google account; an unlinked Google account is not matched or linked by e-mail.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -193,6 +197,8 @@ To support meeting creation, the application requires an endpoint to retrieve gr
 | AC-15 | test/slice2.test.js — [AC-15] A meeting cannot be created for a group that does not exist; the request is refused with 404 |
 | AC-16 | test/slice2.test.js — [AC-16] A student who is not the group owner cannot create a meeting for that group; the request is refused with 403 |
 | AC-17 | test/slice2.test.js — [AC-17] A meeting with a date and time in the past is refused with 400 |
+| AC-18 | test/googleAuth.test.js — [AC-18] Google linking requires the signed-in user and an explicit link request |
+| AC-19 | test/googleAuth.test.js — [AC-19] Google sign-in accepts linked identities but does not match accounts by email |
 | Supporting Requirement (Owned Groups API) | test/ownedGroups.test.js — [AC-OwnedGroups-1] Unauthenticated request to GET /api/groups/owned returns 401<br>test/ownedGroups.test.js — [AC-OwnedGroups-2] Authenticated user with owned groups receives only their own groups<br>test/ownedGroups.test.js — [AC-OwnedGroups-3] Authenticated user with no owned groups receives an empty array |
 
 ## Spec vs result

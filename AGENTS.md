@@ -38,6 +38,12 @@ that talks to the database directly is a second, unguarded way into your data: n
 - The model's output is re-checked against real data before anything is saved or shown.
 - Tests never call the provider: they pass in a fake client.
 
+## Authentication
+- Password sign-in uses bcrypt and database-backed sessions.
+- Google sign-in uses server-side OAuth authorization code with PKCE. A Google identity is linked only after local sign-in and an explicit action; match by Google `sub`, never email.
+- Google client settings are optional for password sign-in. Never put client secrets in chat or tracked files.
+- The Google identity table is added by `migrations/003_google_accounts.sql`; apply migrations explicitly.
+
 ## The MCP server
 <!-- Where it lives and how it authenticates. -->
 - Lives in `mcp-server/`, grew out of Exercise 1.

@@ -39,6 +39,10 @@ app.get('/invitations.html', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, '../public/invitations.html'));
 });
 
+app.get('/account.html', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/account.html'));
+});
+
 app.get('/assistant.html', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, '../public/assistant.html'));
 });

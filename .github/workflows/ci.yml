@@ -42,6 +42,7 @@ jobs:
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/001_initial.sql
           PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/002_group_features.sql
+          PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/003_google_accounts.sql
           npm test
 
       - name: Set up Python
@@ -119,6 +120,7 @@ jobs:
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/001_initial.sql
           PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/002_group_features.sql
+          PGPASSWORD=postgres psql -h localhost -U postgres -d studygroups -v ON_ERROR_STOP=1 -f migrations/003_google_accounts.sql
           # Your own script wins, if you have one: a project on Vitest or Jest is not wrong.
           if node -e "process.exit(require('./package.json').scripts?.coverage ? 0 : 1)"; then
             npm run coverage

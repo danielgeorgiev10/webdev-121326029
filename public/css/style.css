@@ -192,6 +192,53 @@ body {
   background-color: var(--primary-hover);
 }
 
+.btn-google {
+  display: block;
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  min-height: 44px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  color: var(--text-main);
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.btn-google:hover {
+  background-color: var(--bg-color);
+}
+
+.auth-help {
+  margin-top: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.account-card {
+  max-width: 640px;
+  margin: var(--space-8) auto;
+  padding: var(--space-8);
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.btn-google-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  margin-top: var(--space-5);
+  text-decoration: none;
+}
+
+.btn-google-link[hidden] {
+  display: none;
+}
+
 .alert-error {
   background-color: var(--error-bg);
   color: var(--error-text);

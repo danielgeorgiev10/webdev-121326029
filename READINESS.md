@@ -18,8 +18,11 @@
 | `MCP_TOKEN` | Optional for HTTP; project MCP tools need a valid signed-in session token. | A valid session ID from the app; do not commit it. |
 | `GEMINI_API_KEY` | No; the regular group and meeting pages remain available without it. | Google AI Studio; store it only in the hosting provider's secret settings. |
 | `MODEL_NAME` | No; defaults to `gemini-3.5-flash-lite`, as specified in `SPEC.md`. | Optional Google model identifier; set it only when intentionally changing the configured model. |
+| `GOOGLE_CLIENT_ID` | No for password sign-in; required for Google sign-in. | Google Cloud OAuth 2.0 Web application client. |
+| `GOOGLE_CLIENT_SECRET` | No for password sign-in; required for Google sign-in. | The same OAuth client; keep it only in local ignored environment configuration or the hosting provider's secret settings. |
+| `GOOGLE_REDIRECT_URI` | No for password sign-in; required for Google sign-in. | Exact callback URL registered in Google Cloud, for example `https://webdev-121326029.onrender.com/api/auth/google/callback`. |
 
-How I checked: compared `.env.example` with environment reads in `src/config.js`, `src/server.js`, `src/data/db.js`, `src/routes/auth.js`, `src/services/modelClient.js`, and `mcp-server/server.js`. Ran `npm start` with a harmless placeholder `DATABASE_URL` and an empty `SESSION_SECRET`; startup stopped with `missing SESSION_SECRET: see .env.example`. A local `.env` exists for another exercise; `git ls-files -- .env` is empty and `.gitignore` excludes it. I did not read or modify it.
+How I checked: compared `.env.example` with environment reads in `src/config.js`, `src/server.js`, `src/data/db.js`, `src/routes/auth.js`, `src/services/googleOAuthService.js`, `src/services/modelClient.js`, and `mcp-server/server.js`. Google settings are optional for password sign-in, but Google OAuth routes return to the login/account page with an unavailable message until configured. A local `.env` exists for another exercise; `git ls-files -- .env` is empty and `.gitignore` excludes it. I did not read or modify it.
 
 ## 3. What happens when things fail
 
@@ -60,8 +63,8 @@ How I checked: loaded the live Login page in the browser and read its Navigation
 
 - The deployed URL uses HTTPS.
   - How I checked: `course.json` uses the HTTPS Render URL and the browser opened that URL.
-- Session cookies are `HttpOnly` and `SameSite=Strict`; the `Secure` flag is enabled when `NODE_ENV=production`.
-  - How I checked: inspected the cookie options in `src/routes/auth.js`.
+- Session cookies are `HttpOnly` and `SameSite=Lax`; the `Secure` flag is enabled when `NODE_ENV=production`. Lax is needed for the top-level GET return from Google OAuth.
+  - How I checked: inspected the cookie options and the OAuth callback in `src/routes/auth.js`; automated tests assert the cookie flags.
 - Login compares the submitted password with the stored bcrypt hash; it does not compare plaintext passwords.
   - How I checked: inspected `src/services/authService.js`, which calls `bcrypt.compare`.
 - `.env` is ignored and is not tracked; `.env.example` contains placeholders rather than live credentials.
@@ -75,8 +78,8 @@ How I checked: loaded the live Login page in the browser and read its Navigation
 
 1. **CI is red.** The latest run for commit `c9304c4` passed the MCP job but failed `spec`, `test`, and `coverage`. The spec check reports six acceptance statements without `AC-n` IDs and requires Google client variables that the application code does not read. Database integration tests in CI fail to connect (`ECONNREFUSED`); a model timeout test also failed.  
    How I checked: inspected GitHub Actions run [49181374499](https://github.com/danielgeorgiev10/webdev-121326029/actions/runs/49181374499) with `gh run view 49181374499 --log-failed`.
-2. **The implemented product does not match all authentication and screen requirements in `SPEC.md`.** The spec says Google sign-in and Registration are available, but the code has a local Login page and no Google OAuth client reads. The spec also names Edit Group and Edit Meeting screens that are not implemented.  
-   How I checked: searched the source for `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, inspected `src/routes/auth.js`, `src/app.js`, and the seven existing `public/*.html` files.
+2. **The implemented product does not match all screen requirements in `SPEC.md`.** Registration and the Edit Group and Edit Meeting screens are not implemented. Google sign-in is implemented for accounts explicitly linked after local-password sign-in, but production OAuth is not verified until the Google Cloud client and Render variables are configured.
+   How I checked: inspected `src/routes/auth.js`, `src/services/googleOAuthService.js`, `src/app.js`, and the public account/login pages. Production Google sign-in has not been tested.
 3. **The UI audit is partial.** Groups states and Assistant thinking/failure are documented, but create/join/meeting actions were not submitted, and the Assistant failure was simulated in the browser rather than produced by Gemini. The keyboard-only Login → read-only Groups search → Sign Out flow was verified.  
    How I checked: reviewed `docs/UI.md` and the saved screenshots; used the keyboard on the live Render app for login, a course filter that returned one group, and sign-out. No data-changing form was submitted.
 4. **The Exercise 4 no-`.env` self-check gives a false failure for an ignored local file.** The current `.env` is not committed or tracked, but the check fails because it tests file existence instead of Git tracking.  
